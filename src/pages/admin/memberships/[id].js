@@ -16,7 +16,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import CardHeader from '@mui/material/CardHeader'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
@@ -192,7 +192,7 @@ const MembershipPage = () => {
   }
 
   if (failed) return <Alert severity='error'>{t('errors.not_found')}</Alert>
-  if (!card) return <CircularProgress size={28} />
+  if (!card) return <HinnahLoader size={44} />
 
   const canUpdate = ability?.can('update', 'cards')
   const isRevoked = card.status === 'revoked'

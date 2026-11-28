@@ -11,7 +11,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import Alert from '@mui/material/Alert'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import { useTranslation } from 'react-i18next'
@@ -158,7 +158,7 @@ const LivePage = () => {
 
       {live.loading ? (
         <Grid item xs={12} sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress />
+          <HinnahLoader size={56} />
         </Grid>
       ) : live.rows.length === 0 ? (
         <Grid item xs={12}>

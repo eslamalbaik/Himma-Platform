@@ -12,7 +12,7 @@ import Alert from '@mui/material/Alert'
 import Snackbar from '@mui/material/Snackbar'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Box from '@mui/material/Box'
 
 // ** Third Party Imports
@@ -71,7 +71,7 @@ const SettingsGeneralPage = () => {
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-        <CircularProgress />
+        <HinnahLoader size={56} />
       </Box>
     )
   }

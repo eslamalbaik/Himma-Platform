@@ -8,7 +8,7 @@ import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import CardHeader from '@mui/material/CardHeader'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Divider from '@mui/material/Divider'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Grid from '@mui/material/Grid'
@@ -97,7 +97,7 @@ const NotificationSettingsPage = () => {
         ) : null}
         {!values ? (
           errorCode ? null : (
-            <CircularProgress size={28} />
+            <HinnahLoader size={44} />
           )
         ) : (
           <Grid container spacing={4}>

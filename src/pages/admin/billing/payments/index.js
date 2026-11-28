@@ -16,7 +16,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogActions from '@mui/material/DialogActions'
 import Alert from '@mui/material/Alert'
 import Divider from '@mui/material/Divider'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import axios from 'axios'
@@ -90,7 +90,7 @@ const PaymentDialog = ({ paymentId, onClose, onChanged }) => {
         ) : null}
         {!payment ? (
           <Box sx={{ py: 10, textAlign: 'center' }}>
-            <CircularProgress size={28} />
+            <HinnahLoader size={44} />
           </Box>
         ) : (
           <>

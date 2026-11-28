@@ -15,7 +15,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import CardHeader from '@mui/material/CardHeader'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Grid from '@mui/material/Grid'
 import MenuItem from '@mui/material/MenuItem'
 import Rating from '@mui/material/Rating'
@@ -184,7 +184,7 @@ const ReviewForm = ({ id }) => {
   if (!review) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 20 }}>
-        <CircularProgress />
+        <HinnahLoader size={56} />
       </Box>
     )
   }

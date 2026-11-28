@@ -20,7 +20,7 @@ import DialogActions from '@mui/material/DialogActions'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Checkbox from '@mui/material/Checkbox'
 import IconButton from '@mui/material/IconButton'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import axios from 'axios'
@@ -271,7 +271,7 @@ const BillingRulesCard = ({ onSaved }) => {
           </Alert>
         ) : null}
         {!values ? (
-          <CircularProgress size={28} />
+          <HinnahLoader size={44} />
         ) : (
           <Grid container spacing={4}>
             {[
@@ -380,7 +380,7 @@ const BillingSettingsPage = () => {
               </Alert>
             ) : null}
             {!gateways ? (
-              <CircularProgress size={28} />
+              <HinnahLoader size={44} />
             ) : gateways.length === 0 ? (
               <Typography sx={{ color: 'text.secondary' }}>{t('admin.billing.gateways.empty')}</Typography>
             ) : (

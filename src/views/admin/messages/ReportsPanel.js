@@ -9,7 +9,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import CardHeader from '@mui/material/CardHeader'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
@@ -107,7 +107,7 @@ const ReportsPanel = () => {
         ) : null}
         {!rows ? (
           loadError ? null : (
-            <CircularProgress size={24} />
+            <HinnahLoader size={40} />
           )
         ) : rows.length === 0 ? (
           <Typography sx={{ color: 'text.secondary' }}>{t('admin.messages.reports.empty')}</Typography>

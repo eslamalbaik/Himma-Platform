@@ -1,13 +1,9 @@
 // ** Next Imports
 import Head from 'next/head'
 import dynamic from 'next/dynamic'
-import { Router } from 'next/router'
 
 // ** React Imports
 import { useEffect } from 'react'
-
-// ** Loader Import
-import NProgress from 'nprogress'
 
 // ** Emotion Imports
 import { CacheProvider } from '@emotion/react'
@@ -30,6 +26,7 @@ import GuestGuard from 'src/@core/components/auth/GuestGuard'
 
 // ** Spinner Import
 import Spinner from 'src/@core/components/spinner'
+import RouteLoader from 'src/@core/components/spinner/RouteLoader'
 
 // ** Contexts
 import { AuthProvider } from 'src/context/AuthContext'
@@ -83,19 +80,6 @@ const isDemoRoute = pathname =>
   pathname !== '/' &&
   pathname !== '/_error' &&
   !HIMMA_ROUTES.some(route => pathname === route || pathname.startsWith(`${route}/`))
-
-// ** Pace Loader
-if (themeConfig.routingLoader) {
-  Router.events.on('routeChangeStart', () => {
-    NProgress.start()
-  })
-  Router.events.on('routeChangeError', () => {
-    NProgress.done()
-  })
-  Router.events.on('routeChangeComplete', () => {
-    NProgress.done()
-  })
-}
 
 const Guard = ({ children, authGuard, guestGuard }) => {
   if (guestGuard) {
@@ -158,6 +142,7 @@ const App = props => {
               return (
                 <ThemeComponent settings={settings}>
                   <LocaleSync locale={router.locale} settings={settings} saveSettings={saveSettings} />
+                  {themeConfig.routingLoader ? <RouteLoader /> : null}
                   <Guard authGuard={authGuard} guestGuard={guestGuard}>
                     <AclGuard aclAbilities={aclAbilities} guestGuard={guestGuard} authGuard={authGuard}>
                       {isDemoRoute(router.pathname) ? <DemoProvider>{page}</DemoProvider> : page}

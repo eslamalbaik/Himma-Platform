@@ -8,7 +8,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import List from '@mui/material/List'
@@ -184,7 +184,7 @@ const Inbox = () => {
         ) : null}
         {!conversations ? (
           <Box sx={{ p: 4 }}>
-            <CircularProgress size={24} />
+            <HinnahLoader size={40} />
           </Box>
         ) : conversations.length === 0 ? (
           <Typography sx={{ p: 4, color: 'text.secondary' }}>{t('admin.messages.empty')}</Typography>
@@ -232,11 +232,7 @@ const Inbox = () => {
           </Box>
         ) : !thread ? (
           <Box sx={{ p: 6 }}>
-            {actionError ? (
-              <Alert severity='error'>{t(`errors.${actionError}`)}</Alert>
-            ) : (
-              <CircularProgress size={24} />
-            )}
+            {actionError ? <Alert severity='error'>{t(`errors.${actionError}`)}</Alert> : <HinnahLoader size={40} />}
           </Box>
         ) : (
           <>

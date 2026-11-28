@@ -10,7 +10,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import axios from 'axios'
@@ -68,7 +68,7 @@ const PaymentResultPage = () => {
           {errorCode ? (
             <Typography>{t(`errors.${errorCode}`)}</Typography>
           ) : !result ? (
-            <CircularProgress />
+            <HinnahLoader size={56} />
           ) : (
             <>
               <Box sx={{ color: look.color, mb: 4 }}>

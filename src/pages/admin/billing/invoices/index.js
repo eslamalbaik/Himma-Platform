@@ -19,7 +19,7 @@ import Alert from '@mui/material/Alert'
 import Divider from '@mui/material/Divider'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Checkbox from '@mui/material/Checkbox'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import InputAdornment from '@mui/material/InputAdornment'
 import IconButton from '@mui/material/IconButton'
 
@@ -203,7 +203,7 @@ const InvoiceDialog = ({ invoiceId, onClose, onChanged }) => {
         ) : null}
         {!invoice ? (
           <Box sx={{ py: 10, textAlign: 'center' }}>
-            <CircularProgress size={28} />
+            <HinnahLoader size={44} />
           </Box>
         ) : (
           <>

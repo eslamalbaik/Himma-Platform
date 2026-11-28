@@ -6,7 +6,7 @@ import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import { useTranslation } from 'react-i18next'
@@ -31,7 +31,7 @@ const AuditLogsTable = ({ logs, loading }) => {
           {loading ? (
             <TableRow>
               <TableCell colSpan={5} align='center' sx={{ py: 10 }}>
-                <CircularProgress size={28} />
+                <HinnahLoader size={44} />
               </TableCell>
             </TableRow>
           ) : logs.length === 0 ? (

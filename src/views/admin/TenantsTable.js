@@ -9,7 +9,7 @@ import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import { useTranslation } from 'react-i18next'
@@ -45,7 +45,7 @@ const TenantsTable = ({ tenants, loading, canUpdate, canDelete, onEdit, onDelete
           {loading ? (
             <TableRow>
               <TableCell colSpan={6} align='center' sx={{ py: 10 }}>
-                <CircularProgress size={28} />
+                <HinnahLoader size={44} />
               </TableCell>
             </TableRow>
           ) : tenants.length === 0 ? (

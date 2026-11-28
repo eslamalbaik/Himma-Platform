@@ -9,7 +9,7 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import Typography from '@mui/material/Typography'
 import Alert from '@mui/material/Alert'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 
 // ** Third Party Imports
 import { useTranslation } from 'react-i18next'
@@ -39,7 +39,7 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
       <DialogContent>
         {loading || !article ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-            <CircularProgress />
+            <HinnahLoader size={56} />
           </Box>
         ) : (
           <>

@@ -7,7 +7,7 @@ import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Alert from '@mui/material/Alert'
 
 // ** Third Party Imports
@@ -41,7 +41,7 @@ const DataTable = ({ columns, list, emptyKey, onRowClick }) => {
             {loading ? (
               <TableRow>
                 <TableCell colSpan={columns.length} align='center' sx={{ py: 10 }}>
-                  <CircularProgress size={28} />
+                  <HinnahLoader size={44} />
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (

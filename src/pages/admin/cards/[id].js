@@ -15,7 +15,7 @@ import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Snackbar from '@mui/material/Snackbar'
 import Tab from '@mui/material/Tab'
 import TabContext from '@mui/lab/TabContext'
@@ -133,7 +133,7 @@ const CardEditorPage = () => {
   if (!isNew && !card) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 20 }}>
-        <CircularProgress />
+        <HinnahLoader size={56} />
       </Box>
     )
   }
