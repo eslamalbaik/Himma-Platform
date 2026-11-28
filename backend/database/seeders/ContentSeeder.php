@@ -111,7 +111,7 @@ class ContentSeeder extends Seeder
         if ($school) {
             Article::updateOrCreate(['title' => 'خطة المدرسة للعام الدراسي'], [
                 'body' => 'محتوى خاص بالمدرسة.', 'language' => 'ar', 'author_name' => 'إدارة المدرسة',
-                'classification' => 'institutional', 'tenant_id' => $school->id, 'audiences' => ['school_leaders'],
+                'classification' => 'institutional', 'access_level' => 'organization', 'tenant_id' => $school->id, 'audiences' => ['school_leaders'],
                 'status' => 'draft', 'section_id' => $section('Association news'),
             ]);
         }

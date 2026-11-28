@@ -65,7 +65,7 @@ const StoryPage = () => {
       })
       .catch(err => {
         const code = err.response?.data?.error?.code
-        if (err.response?.status === 403 && ['followers_only', 'members_only'].includes(code)) {
+        if (err.response?.status === 403 && ['followers_only', 'members_only', 'login_required'].includes(code)) {
           setGate({ code, target: err.response.data.target })
           setStatus('gated')
         } else {
@@ -112,6 +112,15 @@ const StoryPage = () => {
                 {t('community.gate.seeProfile')}
               </Button>
             </Box>
+          ) : gate.code === 'login_required' ? (
+            <Button
+              component={Link}
+              href={`/login?returnUrl=${encodeURIComponent(router.asPath)}`}
+              variant='contained'
+              sx={pillSx}
+            >
+              {t('site.signIn')}
+            </Button>
           ) : (
             <Button component={Link} href='/' variant='contained' sx={pillSx}>
               {t('site.backHome')}
@@ -158,6 +167,43 @@ const StoryPage = () => {
                 {section}
               </Typography>
             ) : null}
+            {/* The publication data: content type, editorial badge, institutional classification, access level. */}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 4 }}>
+              {story.kind && story.kind !== 'article' ? (
+                <Chip
+                  size='small'
+                  color='primary'
+                  variant='outlined'
+                  label={t(`admin.content.kind.${story.kind}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
+              {story.editorialBadge ? (
+                <Chip
+                  size='small'
+                  color='info'
+                  variant='outlined'
+                  label={t(`admin.content.badge.${story.editorialBadge}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
+              {story.classification && story.classification !== 'public' ? (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t(`admin.content.classification.${story.classification}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
+              {story.accessLevel && story.accessLevel !== 'open' ? (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t(`community.audience.${story.accessLevel}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
+            </Box>
             <Typography
               component='h1'
               sx={{

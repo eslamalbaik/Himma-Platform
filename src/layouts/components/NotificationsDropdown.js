@@ -38,6 +38,16 @@ const KIND_META = {
   },
   tenant_suspended: { icon: 'tabler:building-off', color: 'error', href: () => '/admin/tenants/' },
   join_request: { icon: 'tabler:building-plus', color: 'info', href: () => '/admin/tenants/requests/' },
+  review_assigned: {
+    icon: 'tabler:clipboard-check',
+    color: 'info',
+    href: vars => `/admin/content/reviews/${vars.reviewId || ''}/`
+  },
+  review_submitted: {
+    icon: 'tabler:clipboard-check',
+    color: 'success',
+    href: vars => `/admin/content/reviews/${vars.reviewId || ''}/`
+  },
   card_request: {
     icon: 'tabler:id-badge-2',
     color: 'info',

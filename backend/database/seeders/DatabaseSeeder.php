@@ -46,5 +46,6 @@ class DatabaseSeeder extends Seeder
         $this->call(DemoImagesSeeder::class);
         $this->call(MagazineSeeder::class);
         $this->call(EnglishCommunitySeeder::class);
+        $this->call(MembershipCardSeeder::class);
     }
 }

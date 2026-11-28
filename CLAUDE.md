@@ -56,6 +56,19 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   signed copy (`smart_card_requests`, bell alert `card_request` to staff who `update,cards`) and subscribe to news
   (`smart_card_subscribers`). Drafts answer 404 publicly. QR images are drawn in the browser (`qrcode` package).
   Audit rows for readers' requests never hold their name or address.
+- **Membership cards (بطاقات العضوية، 2026-11-29):** three kinds, `membership_cards.type` = `visitor|creator|institution`
+  (Visitor / Creator / Institution Card), separate from the smart cards above and from the account's role: the card says what
+  its holder may do (`config/membership.php`: `capabilities` per type, `event_access` = which types enter an event by its
+  `visibility`, `targets` = what a use can point at). Same subject `cards` (`read|create|update`); no delete: a card is
+  suspended, reactivated, renewed (adds days) or revoked (final), and `membership_card_logs` (append-only) keeps every
+  change and every use (`visit`, `interaction`, a refused `scan`) tied to an event, article or library item. Each card has
+  a unique code `HNV|HNC|HNI-XXXX-XXXX` and a QR code that opens `/m/{code}` (public: valid or not, type, end date, no name
+  or email; `GET /api/public/membership/{code}` writes nothing). Staff record uses at the gate with
+  `POST /api/admin/memberships/check-in` (code or the QR address); `expired` is computed from `expires_at`, never stored.
+  Dashboard: Cards → Membership cards (`/admin/memberships`, one tab with its own figures per type; `/admin/memberships/{id}`
+  for one card). Members see their own cards at `/me/card` (`GET /api/me/cards`; an organization's admin also sees its
+  institution card). Audit rows hold the code and type, never the holder's name or email. `community` follows the
+  holder (`Community::current()` when issuing). Texts `membership.*`; seeded by `MembershipCardSeeder`.
 - **Library and stories (2026-11-17):** the **library** (المكتبة, under Articles) is `library_items`: books, research,
   guides and reports, one community each, with a cover, a PDF/EPUB file (`POST .../library/{id}/cover|file`, multipart)
   and/or an external link, and an optional magazine section. Dashboard: Content → Library (`/admin/content/library`,
@@ -65,6 +78,19 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   normal review workflow. Dashboard: Magazine → Stories (`/admin/magazine/stories`); public: the Stories tab of
   `/magazine` (`?tab=stories`, `GET /api/public/articles?kind=story`). Texts `library.*`, `admin.library.*`,
   `magazine.tabs.*`, `magazine.stories.*`.
+- **Article publication data (قرار المالك، 2026-11-26):** four separate things, never mixed:
+  **content type** `articles.kind` (`article|story|research|report|study|analysis`; each but `article` has its tab in
+  `/magazine`: stories, research "بحثي", reports, studies, analysis; `?tab=stories|research|reports|studies|analysis`,
+  `GET /api/public/articles?kind=`); **editorial badge** الوسام `editorial_badge` (what it is about: educational, cultural,
+  technical, scientific, social, economic; a fixed list in `Article::EDITORIAL_BADGES`; not the verification badge);
+  **institutional classification** `classification` (`public|institutional|government|academic|professional|restricted`,
+  the kind of organization; institutional and government need the client `tenant_id`); **access level** `access_level`
+  (`open` everyone, `registered` signed-in members, `organization` members of the linked client, `restricted` the author
+  and authorized users only; plus `followers` for members' own stories). Who may read is decided by `access_level` only
+  (`Article::readable|listedFor|visibleTo`; a guest opening a `registered` article gets 403 `login_required`). A member's
+  story `audience` (`public|followers|institutional`) maps to it through `Article::AUDIENCE_ACCESS`. The linked
+  organization is `tenant_id`, the author or submitting body `author_name`, the review state `status`. Texts
+  `admin.content.kind|badge|classification|accessLevel.*`, `magazine.tabs.*`.
 - **Language communities (قرار المالك، 2026-11-15):** Hinnah is two communities, like Quora's language sites:
   Arabic at `/`, English at `/en/...` (Next.js `i18n` routing in `next.config.js`; the path is both the interface
   language and the community, in the dashboard too: the English community's dashboard is `/en/admin`, in English).

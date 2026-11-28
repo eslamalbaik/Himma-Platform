@@ -34,8 +34,10 @@ import { useAuth } from 'src/hooks/useAuth'
 
 // ** Utils
 import { countWords, serifFont, storyDir, ink } from 'src/views/site/storyText'
+import { EDITORIAL_BADGES, KINDS } from 'src/views/admin/content/ArticleFormDialog'
 
 const EDITABLE = ['draft', 'in_review', 'approved', 'rejected']
+const AUDIENCES = ['public', 'followers', 'institutional']
 
 const emptyStory = lang => ({
   title: '',
@@ -44,7 +46,8 @@ const emptyStory = lang => ({
   language: lang === 'en' ? 'en' : 'ar',
   sectionId: '',
   audience: 'public',
-  kind: 'article'
+  kind: 'article',
+  editorialBadge: ''
 })
 
 const WritePage = () => {
@@ -88,7 +91,8 @@ const WritePage = () => {
           language: s.language,
           sectionId: s.sectionId || '',
           audience: s.audience || 'public',
-          kind: s.kind || 'article'
+          kind: s.kind || 'article',
+          editorialBadge: s.editorialBadge || ''
         })
         setStatus(s.status)
         setReviewNote(s.reviewNote)
@@ -118,7 +122,9 @@ const WritePage = () => {
 
   // Creates the draft on first save, then updates it. Resolves to the story id.
   const save = async () => {
-    const payload = { ...story, sectionId: story.sectionId || null }
+    const payload = { ...story, sectionId: story.sectionId || null, editorialBadge: story.editorialBadge || null }
+    // An audience the editors set (registered members, restricted) is not one a writer can choose: leave it as it is.
+    if (!AUDIENCES.includes(payload.audience)) delete payload.audience
     if (id) {
       const { data } = await axios.put(`/api/me/stories/${id}`, payload)
       setStatus(data.data.status)
@@ -236,7 +242,7 @@ const WritePage = () => {
         ) : null}
 
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 3, mb: 8 }}>
-          {/* A literary story is listed on the magazine's Stories tab once published. */}
+          {/* Each type but the article is listed on its own tab of the magazine once published. */}
           <TextField
             select
             size='small'
@@ -246,8 +252,27 @@ const WritePage = () => {
             label={t('site.write.kind')}
             sx={{ minWidth: 150 }}
           >
-            <MenuItem value='article'>{t('admin.content.kind.article')}</MenuItem>
-            <MenuItem value='story'>{t('admin.content.kind.story')}</MenuItem>
+            {KINDS.map(value => (
+              <MenuItem key={value} value={value}>
+                {t(`admin.content.kind.${value}`)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size='small'
+            value={story.editorialBadge}
+            onChange={change('editorialBadge')}
+            disabled={!editable}
+            label={t('admin.content.field.editorialBadge')}
+            sx={{ minWidth: 170 }}
+          >
+            <MenuItem value=''>{t('admin.content.none')}</MenuItem>
+            {EDITORIAL_BADGES.map(value => (
+              <MenuItem key={value} value={value}>
+                {t(`admin.content.badge.${value}`)}
+              </MenuItem>
+            ))}
           </TextField>
           <TextField
             select
@@ -277,6 +302,11 @@ const WritePage = () => {
             <MenuItem value='public'>{t('community.audience.public')}</MenuItem>
             <MenuItem value='followers'>{t('community.audience.followers')}</MenuItem>
             {user?.tenantId ? <MenuItem value='institutional'>{t('community.audience.institutional')}</MenuItem> : null}
+            {!AUDIENCES.includes(story.audience) ? (
+              <MenuItem value={story.audience} disabled>
+                {t(`community.audience.${story.audience}`)}
+              </MenuItem>
+            ) : null}
           </TextField>
           <Typography variant='body2' sx={{ color: 'text.disabled', marginInlineStart: 'auto' }}>
             {t('site.write.words', { count: countWords(story.body) })}

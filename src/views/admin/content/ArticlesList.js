@@ -17,6 +17,9 @@ import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
 import Chip from '@mui/material/Chip'
 
+// ** Next Import
+import { useRouter } from 'next/router'
+
 // ** Third Party Imports
 import axios from 'axios'
 import { useTranslation } from 'react-i18next'
@@ -33,10 +36,11 @@ import { formatDate, localName, pickLang } from 'src/views/admin/billing/format'
 
 // ** Views
 import { ArticleStatusChip, ComplianceChip } from './chips'
-import ArticleFormDialog, { CLASSIFICATIONS, KINDS } from './ArticleFormDialog'
+import ArticleFormDialog, { ACCESS_LEVELS, CLASSIFICATIONS, EDITORIAL_BADGES, KINDS } from './ArticleFormDialog'
 import ArticleDetailsDialog from './ArticleDetailsDialog'
 import ComplianceDialog from './ComplianceDialog'
 import ReasonDialog from './ReasonDialog'
+import ReviewAssignDialog from './ReviewAssignDialog'
 
 const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn']
 const AXES = ['knowledge', 'people', 'data', 'identity']
@@ -52,6 +56,7 @@ const ACTIONS = [
     ability: 'update',
     when: ['draft', 'in_review', 'approved', 'rejected']
   },
+  { key: 'review', icon: 'tabler:clipboard-check', ability: 'manage', when: ['in_review'] },
   { key: 'approve', icon: 'tabler:circle-check', ability: 'manage', when: ['in_review'], confirm: true },
   { key: 'reject', icon: 'tabler:circle-x', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['approved'], confirm: true },
@@ -73,6 +78,7 @@ const DONE = {
 const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = null }) => {
   const { t, i18n } = useTranslation()
   const lang = pickLang(i18n)
+  const router = useRouter()
   const ability = useContext(AbilityContext)
   const can = action => Boolean(ability?.can(action, 'content'))
   const canReadMagazine = Boolean(ability?.can('read', 'magazine'))
@@ -82,6 +88,8 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
     status: '',
     kind: '',
     classification: '',
+    accessLevel: '',
+    editorialBadge: '',
     axis: '',
     sectionId: '',
     language: ''
@@ -100,6 +108,7 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
   const [menu, setMenu] = useState({ anchor: null, article: null })
   const [form, setForm] = useState({ open: false, article: null })
   const [details, setDetails] = useState({ open: false, article: null, loading: false })
+  const [reviewTarget, setReviewTarget] = useState(null) // the article whose review form is being assigned or opened
   const [pending, setPending] = useState(null) // { action, article } waiting for confirmation, reason or checks
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
@@ -122,6 +131,8 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
     setError(null)
     if (action.key === 'edit') {
       loadFull(article).then(full => setForm({ open: true, article: full }))
+    } else if (action.key === 'review') {
+      setReviewTarget(article)
     } else {
       setPending({ action, article })
     }
@@ -186,12 +197,21 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
             {article.sectionId ? ` · ${localName(article, 'sectionName', lang)}` : ''}
             {article.issueNumber ? ` · ${t('admin.content.field.issue')} ${article.issueNumber}` : ''}
           </Typography>
-          {article.kind === 'story' ? (
+          {article.kind && article.kind !== 'article' ? (
             <Chip
               size='small'
               color='primary'
               variant='tonal'
-              label={t('admin.content.kind.story')}
+              label={t(`admin.content.kind.${article.kind}`)}
+              sx={{ mt: 1, me: 1 }}
+            />
+          ) : null}
+          {article.editorialBadge ? (
+            <Chip
+              size='small'
+              color='info'
+              variant='tonal'
+              label={t(`admin.content.badge.${article.editorialBadge}`)}
               sx={{ mt: 1, me: 1 }}
             />
           ) : null}
@@ -207,6 +227,9 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
       render: article => (
         <Box>
           <Typography variant='body2'>{t(`admin.content.classification.${article.classification}`)}</Typography>
+          <Typography variant='caption' sx={{ color: 'text.secondary', display: 'block' }}>
+            {t(`admin.content.accessLevel.${article.accessLevel}`)}
+          </Typography>
           {article.tenantId ? (
             <Typography variant='caption' sx={{ color: 'text.secondary' }}>
               {localName(article, 'tenantName', lang)}
@@ -329,6 +352,16 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
                 o => t(`admin.content.classification.${o.value}`)
               )}
               {filterSelect(
+                'accessLevel',
+                [...ACCESS_LEVELS, 'followers'].map(value => ({ value })),
+                o => t(`admin.content.accessLevel.${o.value}`)
+              )}
+              {filterSelect(
+                'editorialBadge',
+                EDITORIAL_BADGES.map(value => ({ value })),
+                o => t(`admin.content.badge.${o.value}`)
+              )}
+              {filterSelect(
                 'axis',
                 AXES.map(value => ({ value })),
                 o => t(`admin.magazine.axis.${o.value}`)
@@ -384,6 +417,12 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
         article={details.article}
         loading={details.loading}
         onClose={() => setDetails({ open: false, article: null, loading: false })}
+      />
+      <ReviewAssignDialog
+        open={Boolean(reviewTarget)}
+        article={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onOpenReview={reviewId => router.push(`/admin/content/reviews/${reviewId}/`)}
       />
       <ComplianceDialog
         open={pending?.action.key === 'compliance'}

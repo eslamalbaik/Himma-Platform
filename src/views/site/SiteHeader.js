@@ -217,6 +217,10 @@ const SiteHeader = ({ actions = null }) => {
                         <Icon icon='tabler:user-circle' fontSize='1.1rem' style={{ marginInlineEnd: 10 }} />
                         {t('community.profile.title')}
                       </MenuItem>,
+                      <MenuItem key='card' component={Link} href='/me/card' onClick={() => setMenuAnchor(null)}>
+                        <Icon icon='tabler:id-badge-2' fontSize='1.1rem' style={{ marginInlineEnd: 10 }} />
+                        {t('membership.mine.menu')}
+                      </MenuItem>,
                       ...(user.role === 'tenant_admin'
                         ? [
                             <MenuItem

@@ -64,10 +64,10 @@ const StoryListItem = ({ story, onSection }) => {
               <VerifiedBadge verified={story.tenantVerified} size='0.95rem' />
             </Box>
           ) : null}
-          {story.classification && story.classification !== 'public' ? (
+          {story.accessLevel && story.accessLevel !== 'open' ? (
             <Box component='span' sx={{ color: 'text.secondary' }}>
               {' · '}
-              {t(`community.audience.${story.classification}`)}
+              {t(`community.audience.${story.accessLevel}`)}
             </Box>
           ) : null}
         </Typography>
@@ -136,6 +136,24 @@ const StoryListItem = ({ story, onSection }) => {
         <Typography variant='body2' sx={{ color: 'text.secondary' }}>
           {formatDate(story.publishedAt, lang)} · {t('site.story.minutes', { count: readingMinutes(story.wordCount) })}
         </Typography>
+        {story.kind && story.kind !== 'article' && story.kind !== 'story' ? (
+          <Chip
+            size='small'
+            color='primary'
+            variant='outlined'
+            label={t(`admin.content.kind.${story.kind}`)}
+            sx={{ borderRadius: 99 }}
+          />
+        ) : null}
+        {story.editorialBadge ? (
+          <Chip
+            size='small'
+            color='info'
+            variant='outlined'
+            label={t(`admin.content.badge.${story.editorialBadge}`)}
+            sx={{ borderRadius: 99 }}
+          />
+        ) : null}
         {section ? (
           <Chip
             size='small'

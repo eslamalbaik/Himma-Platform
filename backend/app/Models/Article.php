@@ -18,15 +18,28 @@ class Article extends Model
 
     public const LANGUAGES = ['ar', 'en'];
 
-    // An article, or a literary story (القصص), which the magazine lists on its own tab.
-    public const KINDS = ['article', 'story'];
+    // The content type (نوع المحتوى): an article, a literary story (القصص), or one of the magazine's suggested
+    // classifications: research, report, study, analysis. The magazine lists each on its own tab.
+    public const KINDS = ['article', 'story', 'research', 'report', 'study', 'analysis'];
+
+    // The editorial badge (الوسام التحريري): what the article is about. Not the same as the classification
+    // (the kind of organization the content belongs to) or the access level (who may read it).
+    public const EDITORIAL_BADGES = ['educational', 'cultural', 'technical', 'scientific', 'social', 'economic'];
 
     public const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn'];
 
-    // Who can see the article (§2). Institutional and government content belongs to one client.
-    public const CLASSIFICATIONS = ['public', 'followers', 'members', 'academic', 'institutional', 'government', 'confidential'];
+    // The institutional classification (التصنيف المؤسسي): which kind of organization the content belongs to.
+    // Institutional and government content must name its client.
+    public const CLASSIFICATIONS = ['public', 'institutional', 'government', 'academic', 'professional', 'restricted'];
 
     public const TENANT_CLASSIFICATIONS = ['institutional', 'government'];
+
+    // Who may read it (مستوى الإتاحة): everyone, signed-in members, the members of the linked organization, or
+    // authorized users only. `followers` is for members' own stories: the writer's followers.
+    public const ACCESS_LEVELS = ['open', 'registered', 'followers', 'organization', 'restricted'];
+
+    // What a member picks when writing a story (`audience`) and the access level it becomes.
+    public const AUDIENCE_ACCESS = ['public' => 'open', 'followers' => 'followers', 'institutional' => 'organization'];
 
     public const AUDIENCES = ['teachers', 'researchers', 'school_leaders', 'students', 'parents', 'decision_makers'];
 
@@ -50,7 +63,7 @@ class Article extends Model
 
     protected $fillable = [
         'title', 'summary', 'cover_path', 'body', 'language', 'kind', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
-        'classification', 'audiences', 'is_sponsored', 'source', 'rights_note', 'status',
+        'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'status',
         'compliance_checks', 'compliance_result', 'compliance_checked_at', 'review_note', 'reviewed_by',
         'published_at', 'withdrawn_at', 'withdrawal_reason',
     ];
@@ -126,6 +139,11 @@ class Article extends Model
         return $this->hasMany(ArticleVersion::class)->orderByDesc('version');
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ArticleReview::class);
+    }
+
     public function reports(): HasMany
     {
         return $this->hasMany(ContentReport::class);
@@ -150,31 +168,40 @@ class Article extends Model
     // Published articles anyone may read on the public site (no sign-in needed).
     public function scopeReadable($query)
     {
-        return $query->where('status', 'published')->where('classification', 'public');
+        return $query->where('status', 'published')->where('access_level', 'open');
     }
 
-    // What `$viewer` (or a guest) may read: public stories, the followers-only stories of someone they follow
-    // (or of an organization they follow), and an organization's own members-only stories.
+    // What the public feeds list for `$viewer` (or a guest): open articles, and those for registered members
+    // once someone is signed in.
+    public function scopeListedFor($query, ?User $viewer)
+    {
+        return $query->where('status', 'published')
+            ->whereIn('access_level', $viewer ? ['open', 'registered'] : ['open']);
+    }
+
+    // What `$viewer` (or a guest) may read: open stories, those for registered members, the followers-only
+    // stories of someone they follow (or of an organization they follow), and an organization's own
+    // organization-only stories. Restricted ones stay with their author.
     public function scopeVisibleTo($query, ?User $viewer)
     {
         $query->where('status', 'published');
 
         if (! $viewer) {
-            return $query->where('classification', 'public');
+            return $query->where('access_level', 'open');
         }
 
         return $query->where(function ($q) use ($viewer) {
-            $q->where('classification', 'public')
+            $q->whereIn('access_level', ['open', 'registered'])
                 ->orWhere('author_id', $viewer->id)
                 ->orWhere(function ($q) use ($viewer) {
-                    $q->where('classification', 'followers')->where(function ($q) use ($viewer) {
+                    $q->where('access_level', 'followers')->where(function ($q) use ($viewer) {
                         $q->whereIn('author_id', Follow::where('follower_id', $viewer->id)->where('followable_type', 'user')->select('followable_id'))
                             ->orWhereIn('tenant_id', Follow::where('follower_id', $viewer->id)->where('followable_type', 'tenant')->select('followable_id'))
                             ->orWhere(fn ($q) => $viewer->tenant_id ? $q->where('tenant_id', $viewer->tenant_id) : $q->whereRaw('1 = 0'));
                     });
                 })
                 ->orWhere(fn ($q) => $viewer->tenant_id
-                    ? $q->where('classification', 'institutional')->where('tenant_id', $viewer->tenant_id)
+                    ? $q->where('access_level', 'organization')->where('tenant_id', $viewer->tenant_id)
                     : $q->whereRaw('1 = 0'));
         });
     }
@@ -216,6 +243,8 @@ class Article extends Model
             'tenantSlug' => $this->tenant?->slug,
             'tenantVerified' => (bool) $this->tenant?->verified_at,
             'classification' => $this->classification,
+            'accessLevel' => $this->access_level,
+            'editorialBadge' => $this->editorial_badge,
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
             'wordCount' => count(preg_split('/\s+/u', trim(strip_tags((string) $this->body)), -1, PREG_SPLIT_NO_EMPTY)),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
@@ -232,7 +261,8 @@ class Article extends Model
             'language' => $this->language,
             'kind' => $this->kind ?? 'article',
             'sectionId' => $this->section?->cuid,
-            'audience' => $this->classification,
+            'audience' => array_search($this->access_level, self::AUDIENCE_ACCESS, true) ?: $this->access_level,
+            'editorialBadge' => $this->editorial_badge,
             'status' => $this->status,
             'reviewNote' => $this->review_note,
             'publishedAt' => optional($this->published_at)->toIso8601String(),
@@ -260,6 +290,8 @@ class Article extends Model
             'tenantNameEn' => $this->tenant?->name_en,
             'authorName' => $this->author_name,
             'classification' => $this->classification,
+            'accessLevel' => $this->access_level,
+            'editorialBadge' => $this->editorial_badge,
             'audiences' => $this->audiences ?? [],
             'isSponsored' => $this->is_sponsored,
             'source' => $this->source,

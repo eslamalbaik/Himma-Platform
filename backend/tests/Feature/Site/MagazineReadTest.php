@@ -29,7 +29,7 @@ class MagazineReadTest extends TestCase
         $this->issue(2);
         $this->issue(3, 'draft');
         Article::factory()->status('published')->create(['issue_id' => $one->id, 'classification' => 'public', 'published_at' => now()]);
-        Article::factory()->status('published')->create(['issue_id' => $one->id, 'classification' => 'followers', 'published_at' => now()]);
+        Article::factory()->status('published')->create(['issue_id' => $one->id, 'access_level' => 'followers', 'published_at' => now()]);
         Article::factory()->create(['issue_id' => $one->id]);
 
         $this->getJson('/api/public/issues')->assertOk()
@@ -52,7 +52,7 @@ class MagazineReadTest extends TestCase
             'body' => "فقرة **أولى** مع [رابط](https://example.com).\n\n## عنوان فرعي\n\n> اقتباس\n\nفقرة ثانية.",
             'published_at' => now(),
         ]);
-        Article::factory()->status('published')->create(['issue_id' => $issue->id, 'classification' => 'institutional', 'published_at' => now()]);
+        Article::factory()->status('published')->create(['issue_id' => $issue->id, 'classification' => 'institutional', 'access_level' => 'organization', 'published_at' => now()]);
         Article::factory()->status('draft')->create(['issue_id' => $issue->id]);
 
         $response = $this->getJson('/api/public/issues/4')->assertOk()

@@ -28,12 +28,14 @@ class CommunityTest extends TestCase
         return $this->signIn('tenant_admin', ['tenant_id' => ($tenant ?? $this->org())->id]);
     }
 
-    private function publish(User $author, string $classification = 'public', array $override = []): Article
+    // `$audience` is what the writer chose: public, followers or institutional (the organization's members).
+    private function publish(User $author, string $audience = 'public', array $override = []): Article
     {
         return Article::factory()->status('published')->create($override + [
             'author_id' => $author->id,
             'tenant_id' => $author->tenant_id,
-            'classification' => $classification,
+            'classification' => $audience === 'institutional' ? 'institutional' : 'public',
+            'access_level' => Article::AUDIENCE_ACCESS[$audience],
             'published_at' => now(),
         ]);
     }
@@ -171,7 +173,7 @@ class CommunityTest extends TestCase
         $this->getJson("/api/public/articles/{$story->cuid}")->assertStatus(403);
 
         Follow::create(['follower_id' => $reader->id, 'followable_type' => 'user', 'followable_id' => $author->id]);
-        $this->getJson("/api/public/articles/{$story->cuid}")->assertOk()->assertJsonPath('data.classification', 'followers');
+        $this->getJson("/api/public/articles/{$story->cuid}")->assertOk()->assertJsonPath('data.accessLevel', 'followers');
         $this->getJson("/api/public/articles?authorHandle={$author->handle}")->assertJsonPath('meta.total', 2);
         $this->getJson('/api/public/articles?following=1')->assertJsonPath('meta.total', 2);
         $this->getJson("/api/public/articles/{$open->cuid}")->assertOk();

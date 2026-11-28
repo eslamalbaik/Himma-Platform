@@ -1,5 +1,7 @@
 // The magazine (`/magazine`): a shelf of issue covers, each opening the issue as a page-turning book, and the
-// Stories tab (`/magazine?tab=stories`): the literary stories (articles of kind `story`) of the community.
+// Stories tab (`/magazine?tab=stories`): the literary stories (articles of kind `story`) of the community, and a
+// tab for each suggested classification: research, reports, studies and analysis (`?tab=research|reports|studies|
+// analysis`, the articles of that kind).
 
 // ** React Imports
 import { useEffect, useState } from 'react'
@@ -26,6 +28,10 @@ import StoryList from 'src/views/site/StoryList'
 
 // ** Utils
 import { formatDate, serifFont } from 'src/views/site/storyText'
+
+// The tabs beside the issues: the address's `tab` and the article kind it lists. Texts: magazine.tabs.<tab>,
+// magazine.<tab>.intro and magazine.<tab>.empty.
+const KIND_TABS = { stories: 'story', research: 'research', reports: 'report', studies: 'study', analysis: 'analysis' }
 
 const IssueCard = ({ issue, lang, t }) => {
   const title = lang === 'en' ? issue.titleEn : issue.titleAr
@@ -123,10 +129,10 @@ const MagazinePage = () => {
   const [issues, setIssues] = useState(null)
   const [failed, setFailed] = useState(false)
   const router = useRouter()
-  const tab = router.query.tab === 'stories' ? 'stories' : 'issues'
+  const tab = KIND_TABS[router.query.tab] ? router.query.tab : 'issues'
 
   const setTab = value =>
-    router.replace({ pathname: '/magazine', query: value === 'stories' ? { tab: value } : {} }, undefined, {
+    router.replace({ pathname: '/magazine', query: value === 'issues' ? {} : { tab: value } }, undefined, {
       shallow: true
     })
 
@@ -150,15 +156,20 @@ const MagazinePage = () => {
         <Tabs
           value={tab}
           onChange={(_, value) => setTab(value)}
+          variant='scrollable'
+          scrollButtons='auto'
+          allowScrollButtonsMobile
           sx={{ mb: { xs: 8, md: 10 }, borderBottom: theme => `1px solid ${theme.palette.divider}` }}
         >
           <Tab value='issues' label={t('magazine.tabs.issues')} />
-          <Tab value='stories' label={t('magazine.tabs.stories')} />
+          {Object.keys(KIND_TABS).map(key => (
+            <Tab key={key} value={key} label={t(`magazine.tabs.${key}`)} />
+          ))}
         </Tabs>
-        {tab === 'stories' ? (
+        {KIND_TABS[tab] ? (
           <Box sx={{ maxWidth: 728 }}>
-            <Typography sx={{ color: 'text.secondary', mb: 4 }}>{t('magazine.stories.intro')}</Typography>
-            <StoryList params={{ kind: 'story' }} emptyKey='magazine.stories.empty' />
+            <Typography sx={{ color: 'text.secondary', mb: 4 }}>{t(`magazine.${tab}.intro`)}</Typography>
+            <StoryList key={tab} params={{ kind: KIND_TABS[tab] }} emptyKey={`magazine.${tab}.empty`} />
           </Box>
         ) : null}
         {tab === 'issues' && failed ? <Alert severity='error'>{t('magazine.failed')}</Alert> : null}

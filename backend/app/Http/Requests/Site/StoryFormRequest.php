@@ -17,7 +17,8 @@ class StoryFormRequest extends ApiRequest
         $this->merge(['language' => Community::ofMember($this->user())]);
     }
 
-    // `institutional` is the article classification that means "members of the author's organization only".
+    // `institutional` is the audience that means "members of the author's organization only" (access level
+    // `organization`, see Article::AUDIENCE_ACCESS).
     public const AUDIENCES = ['public', 'followers', 'institutional'];
 
     public function rules(): array
@@ -28,6 +29,7 @@ class StoryFormRequest extends ApiRequest
             'body' => ['required', 'string', 'max:200000'],
             'language' => ['required', Rule::in(Article::LANGUAGES)],
             'kind' => ['sometimes', Rule::in(Article::KINDS)],
+            'editorialBadge' => ['nullable', Rule::in(Article::EDITORIAL_BADGES)],
             'sectionId' => ['nullable', 'string', Rule::exists('magazine_sections', 'cuid')->where('is_active', true)],
             // Who may read it once published: everyone, the writer's followers, or their organization's members.
             'audience' => ['sometimes', Rule::in($this->user()->tenant_id ? self::AUDIENCES : ['public', 'followers'])],
@@ -42,6 +44,7 @@ class StoryFormRequest extends ApiRequest
             'body' => 'invalid_article_body',
             'language' => 'invalid_language',
             'kind' => 'invalid_article_kind',
+            'editorialBadge' => 'invalid_editorial_badge',
             'sectionId' => 'invalid_section',
             'audience' => 'invalid_audience',
         ];
@@ -49,7 +52,13 @@ class StoryFormRequest extends ApiRequest
 
     public function fields(): array
     {
-        return ($this->filled('audience') ? ['classification' => $this->input('audience')] : [])
+        $audience = $this->input('audience');
+
+        return ($this->filled('audience') ? [
+            'access_level' => Article::AUDIENCE_ACCESS[$audience],
+            'classification' => $audience === 'institutional' ? 'institutional' : 'public',
+        ] : [])
+            + ($this->has('editorialBadge') ? ['editorial_badge' => $this->input('editorialBadge') ?: null] : [])
             + ($this->filled('kind') ? ['kind' => $this->input('kind')] : []) + [
                 'title' => trim($this->input('title')),
                 'summary' => $this->input('summary'),

@@ -34,6 +34,7 @@ export const adminNavigation = [
       { title: 'nav.content.all', path: '/admin/content', action: 'read', subject: 'content' },
       { title: 'nav.content.library', path: '/admin/content/library', action: 'read', subject: 'content' },
       { title: 'nav.content.review', path: '/admin/content/review', action: 'read', subject: 'content' },
+      { title: 'nav.content.reviewForms', path: '/admin/content/reviews', action: 'read', subject: 'content' },
       { title: 'nav.content.reports', path: '/admin/content/reports', action: 'read', subject: 'content' },
       { title: 'nav.content.comments', path: '/admin/content/comments', action: 'read', subject: 'content' },
       { title: 'nav.content.withdrawn', path: '/admin/content/withdrawn', action: 'read', subject: 'content' }
@@ -78,7 +79,16 @@ export const adminNavigation = [
     action: 'read',
     subject: 'verification'
   },
-  { title: 'nav.cards', icon: 'tabler:id-badge-2', path: '/admin/cards', action: 'read', subject: 'cards' },
+  {
+    title: 'nav.cards',
+    icon: 'tabler:id-badge-2',
+    action: 'read',
+    subject: 'cards',
+    children: [
+      { title: 'nav.cards.smart', path: '/admin/cards', action: 'read', subject: 'cards' },
+      { title: 'nav.cards.membership', path: '/admin/memberships', action: 'read', subject: 'cards' }
+    ]
+  },
   { title: 'nav.landing', icon: 'tabler:layout-dashboard', path: '/admin/landing', action: 'read', subject: 'landing' },
   { title: 'nav.messages', icon: 'tabler:messages', path: '/admin/messages', action: 'read', subject: 'messages' },
   { title: 'nav.aiAgent', icon: 'tabler:robot', path: '/admin/ai-agent', action: 'read', subject: 'ai_agent' },

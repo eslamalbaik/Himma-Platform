@@ -114,7 +114,8 @@ class CommunitySeeder extends Seeder
                 'tenant_id' => $author->tenant_id,
                 'author_id' => $author->id,
                 'author_name' => $author->name_ar,
-                'classification' => $classification,
+                'classification' => $classification === 'institutional' ? 'institutional' : 'public',
+                'access_level' => Article::AUDIENCE_ACCESS[$classification],
                 'status' => 'published',
                 'published_at' => now()->subDays($n - $i)->subHours($i),
             ]);

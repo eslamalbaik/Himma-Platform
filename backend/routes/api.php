@@ -13,6 +13,10 @@ use App\Http\Controllers\Api\Billing\SubscriptionController;
 use App\Http\Controllers\Api\Billing\WebhookController;
 use App\Http\Controllers\Api\BusinessStatsController;
 use App\Http\Controllers\Api\Cards\CardRequestController;
+use App\Http\Controllers\Api\Cards\MembershipCardController;
+use App\Http\Controllers\Api\Cards\MembershipCheckInController;
+use App\Http\Controllers\Api\Cards\MyMembershipController;
+use App\Http\Controllers\Api\Cards\PublicMembershipController;
 use App\Http\Controllers\Api\Cards\PublicCardController;
 use App\Http\Controllers\Api\Cards\SmartCardController;
 use App\Http\Controllers\Api\Community\BroadcastController;
@@ -23,6 +27,7 @@ use App\Http\Controllers\Api\Community\PhotoController;
 use App\Http\Controllers\Api\Community\ProfileController;
 use App\Http\Controllers\Api\Community\VerificationController;
 use App\Http\Controllers\Api\Content\ArticleController;
+use App\Http\Controllers\Api\Content\ArticleReviewController;
 use App\Http\Controllers\Api\Content\CommentController;
 use App\Http\Controllers\Api\Content\ContentReportController;
 use App\Http\Controllers\Api\Content\LibraryController;
@@ -83,6 +88,9 @@ Route::prefix('public')->middleware('not_maintenance')->group(function () {
     Route::get('cards/{slug}', [PublicCardController::class, 'show'])->middleware('throttle:120,1');
     Route::post('cards/{slug}/requests', [PublicCardController::class, 'storeRequest'])->middleware(['same_origin', 'throttle:5,60']);
     Route::post('cards/{slug}/subscribe', [PublicCardController::class, 'subscribe'])->middleware(['same_origin', 'throttle:10,60']);
+
+    // A membership card's QR code opens /m/{code}: valid or not, and what kind of card (no name, nothing written).
+    Route::get('membership/{code}', [PublicMembershipController::class, 'show'])->middleware('throttle:60,1');
 });
 
 // A signed-in member's own stories (members write; editors review and publish in the dashboard).
@@ -103,6 +111,7 @@ Route::prefix('me/stories')->middleware(['auth.api', 'not_maintenance'])->group(
 Route::prefix('me')->middleware(['auth.api', 'not_maintenance'])->group(function () {
     Route::get('profile', [ProfileController::class, 'show'])->middleware('ability:read,profile');
     Route::get('following', [FollowController::class, 'index'])->middleware('ability:read,profile');
+    Route::get('cards', [MyMembershipController::class, 'index'])->middleware('ability:read,profile');
     Route::get('verification', [VerificationController::class, 'mine'])->middleware('ability:read,profile');
 
     Route::get('organization', [OrganizationController::class, 'show'])->middleware('ability:manage,team');
@@ -227,6 +236,10 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
     Route::prefix('content')->group(function () {
         Route::get('articles', [ArticleController::class, 'index'])->middleware('ability:read,content');
         Route::get('articles/{article}', [ArticleController::class, 'show'])->middleware('ability:read,content');
+        // The article review form: the controller lets in only the editor and the assigned reviewer (404 for others).
+        Route::get('reviews', [ArticleReviewController::class, 'index'])->middleware('ability:read,content');
+        Route::get('reviews/{review}', [ArticleReviewController::class, 'show'])->middleware('ability:read,content');
+        Route::get('reviewers', [ArticleReviewController::class, 'reviewerOptions'])->middleware('ability:manage,content');
         Route::get('reports', [ContentReportController::class, 'index'])->middleware('ability:read,content');
         Route::get('comments', [CommentController::class, 'index'])->middleware('ability:read,content');
         Route::get('library', [LibraryController::class, 'index'])->middleware('ability:read,content');
@@ -243,6 +256,11 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::post('articles/{article}/publish', [ArticleController::class, 'publish'])->middleware('ability:manage,content');
             Route::post('articles/{article}/withdraw', [ArticleController::class, 'withdraw'])->middleware('ability:manage,content');
             Route::post('articles/{article}/restore', [ArticleController::class, 'restore'])->middleware('ability:manage,content');
+
+            Route::post('articles/{article}/reviews', [ArticleReviewController::class, 'store'])->middleware('ability:manage,content');
+            Route::put('reviews/{review}', [ArticleReviewController::class, 'update'])->middleware('ability:read,content');
+            Route::post('reviews/{review}/submit', [ArticleReviewController::class, 'submit'])->middleware('ability:read,content');
+            Route::delete('reviews/{review}', [ArticleReviewController::class, 'destroy'])->middleware('ability:manage,content');
 
             Route::post('reports', [ContentReportController::class, 'store'])->middleware('ability:create,content');
             Route::post('reports/{report}/decide', [ContentReportController::class, 'decide'])->middleware('ability:update,content');
@@ -329,6 +347,26 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::put('{card}', [SmartCardController::class, 'update'])->middleware('ability:update,cards');
             Route::delete('{card}', [SmartCardController::class, 'destroy'])->middleware('ability:delete,cards');
             Route::post('{card}/requests/{cuid}/status', [CardRequestController::class, 'updateStatus'])->middleware('ability:update,cards');
+        });
+    });
+
+    // Membership cards (visitor, creator, institution): issue, suspend, renew, revoke, and use at events and
+    // on content. Same subject as the smart cards: `read,cards` / `create,cards` / `update,cards`.
+    Route::prefix('memberships')->group(function () {
+        Route::get('stats', [MembershipCardController::class, 'stats'])->middleware('ability:read,cards');
+        Route::get('events', [MembershipCheckInController::class, 'events'])->middleware('ability:read,cards');
+        Route::get('/', [MembershipCardController::class, 'index'])->middleware('ability:read,cards');
+        Route::get('{membership}', [MembershipCardController::class, 'show'])->middleware('ability:read,cards');
+        Route::get('{membership}/logs', [MembershipCardController::class, 'logs'])->middleware('ability:read,cards');
+
+        Route::middleware('same_origin')->group(function () {
+            Route::post('/', [MembershipCardController::class, 'store'])->middleware('ability:create,cards');
+            Route::post('check-in', [MembershipCheckInController::class, 'store'])->middleware(['ability:update,cards', 'throttle:120,1']);
+            Route::put('{membership}', [MembershipCardController::class, 'update'])->middleware('ability:update,cards');
+            Route::post('{membership}/suspend', [MembershipCardController::class, 'suspend'])->middleware('ability:update,cards');
+            Route::post('{membership}/reactivate', [MembershipCardController::class, 'reactivate'])->middleware('ability:update,cards');
+            Route::post('{membership}/renew', [MembershipCardController::class, 'renew'])->middleware('ability:update,cards');
+            Route::post('{membership}/revoke', [MembershipCardController::class, 'revoke'])->middleware('ability:update,cards');
         });
     });
 

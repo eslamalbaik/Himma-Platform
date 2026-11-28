@@ -45,6 +45,12 @@ class ArticleController extends Controller
         if (in_array($classification = $request->query('classification'), Article::CLASSIFICATIONS, true)) {
             $query->where('classification', $classification);
         }
+        if (in_array($accessLevel = $request->query('accessLevel'), Article::ACCESS_LEVELS, true)) {
+            $query->where('access_level', $accessLevel);
+        }
+        if (in_array($badge = $request->query('editorialBadge'), Article::EDITORIAL_BADGES, true)) {
+            $query->where('editorial_badge', $badge);
+        }
         if ($sectionId = $request->query('sectionId')) {
             $query->whereHas('section', fn ($q) => $q->where('cuid', $sectionId));
         }
@@ -80,7 +86,11 @@ class ArticleController extends Controller
             return $article;
         });
 
-        $this->audit($request, 'created', $article, ['classification' => $article->classification]);
+        $this->audit($request, 'created', $article, [
+            'kind' => $article->kind,
+            'classification' => $article->classification,
+            'accessLevel' => $article->access_level,
+        ]);
 
         return $this->item($article->fresh(['section', 'issue', 'tenant', 'tags'])->toPublicArray(true), 201);
     }

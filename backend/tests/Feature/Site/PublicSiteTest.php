@@ -18,7 +18,7 @@ class PublicSiteTest extends TestCase
         $section = MagazineSection::create(['name_ar' => 'مقالات', 'name_en' => 'Articles', 'axis' => 'knowledge']);
         $visible = Article::factory()->status('published')->create(['published_at' => now(), 'section_id' => $section->id]);
         Article::factory()->status('in_review')->create();
-        Article::factory()->status('published')->create(['classification' => 'members', 'published_at' => now()]);
+        Article::factory()->status('published')->create(['access_level' => 'registered', 'published_at' => now()]);
 
         $this->getJson('/api/public/articles')->assertOk()
             ->assertJsonPath('meta.total', 1)

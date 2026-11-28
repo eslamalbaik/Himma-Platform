@@ -54,7 +54,11 @@ class MagazineSeeder extends Seeder
                 'issue_id' => $issue->id,
                 'author_id' => $author?->id,
                 'author_name' => $author?->name_ar ?? 'هيئة التحرير',
+                // Some of the demo articles are research, reports, studies and analyses, with an editorial badge.
+                'kind' => ['article', 'article', 'research', 'article', 'report', 'article', 'study', 'analysis'][$i % 8],
+                'editorial_badge' => Article::EDITORIAL_BADGES[$i % count(Article::EDITORIAL_BADGES)],
                 'classification' => 'public',
+                'access_level' => 'open',
                 'status' => 'published',
                 'published_at' => $issue->published_at->copy()->addDays(($i % 5) * 3 + 1),
             ]);

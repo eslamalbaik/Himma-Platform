@@ -48,11 +48,21 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
             </Typography>
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 4 }}>
               <ArticleStatusChip status={article.status} />
+              <Chip size='small' color='primary' variant='tonal' label={t(`admin.content.kind.${article.kind}`)} />
+              {article.editorialBadge ? (
+                <Chip
+                  size='small'
+                  color='info'
+                  variant='tonal'
+                  label={t(`admin.content.badge.${article.editorialBadge}`)}
+                />
+              ) : null}
               <Chip
                 size='small'
                 variant='outlined'
                 label={t(`admin.content.classification.${article.classification}`)}
               />
+              <Chip size='small' variant='outlined' label={t(`admin.content.accessLevel.${article.accessLevel}`)} />
               <ComplianceChip result={article.complianceResult} />
               {article.isSponsored ? <Chip size='small' color='warning' label={t('admin.content.sponsored')} /> : null}
             </Box>
@@ -68,6 +78,16 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
               </Alert>
             ) : null}
 
+            <Row label={t('admin.content.field.kind')}>{t(`admin.content.kind.${article.kind}`)}</Row>
+            <Row label={t('admin.content.field.editorialBadge')}>
+              {article.editorialBadge ? t(`admin.content.badge.${article.editorialBadge}`) : t('admin.content.none')}
+            </Row>
+            <Row label={t('admin.content.field.classification')}>
+              {t(`admin.content.classification.${article.classification}`)}
+            </Row>
+            <Row label={t('admin.content.field.accessLevel')}>
+              {t(`admin.content.accessLevel.${article.accessLevel}`)}
+            </Row>
             <Row label={t('admin.content.field.authorName')}>{article.authorName}</Row>
             <Row label={t('admin.content.field.language')}>{t(`language.${article.language}`)}</Row>
             <Row label={t('admin.content.field.section')}>

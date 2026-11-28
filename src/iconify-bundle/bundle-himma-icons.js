@@ -27,6 +27,7 @@ const sources = [
   'src/pages/magazine',
   'src/pages/library',
   'src/pages/c',
+  'src/pages/m',
   'src/pages/u',
   'src/pages/org',
   'src/pages/write',

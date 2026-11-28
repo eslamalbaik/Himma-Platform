@@ -31,9 +31,13 @@ class ArticleFormRequest extends ApiRequest
             'language' => ['required', Rule::in(Article::LANGUAGES)],
             'kind' => ['sometimes', Rule::in(Article::KINDS)],
             'classification' => ['required', Rule::in(Article::CLASSIFICATIONS)],
-            // Institutional and government content must name the client it belongs to (CLS-03).
+            // Left out, the access level stays as it is (a new article is `open`).
+            'accessLevel' => ['sometimes', Rule::in(Article::ACCESS_LEVELS)],
+            'editorialBadge' => ['nullable', Rule::in(Article::EDITORIAL_BADGES)],
+            // Institutional and government content, and content for an organization's members, must name the
+            // client it belongs to (CLS-03).
             'tenantId' => [
-                Rule::requiredIf(in_array($this->input('classification'), Article::TENANT_CLASSIFICATIONS, true)),
+                Rule::requiredIf($this->needsTenant()),
                 'nullable', 'string', Rule::exists('tenants', 'cuid')->where('community', $community),
             ],
             'sectionId' => ['nullable', 'string', Rule::exists('magazine_sections', 'cuid')],
@@ -58,6 +62,8 @@ class ArticleFormRequest extends ApiRequest
             'language' => 'invalid_language',
             'kind' => 'invalid_article_kind',
             'classification' => 'invalid_classification',
+            'accessLevel' => 'invalid_access_level',
+            'editorialBadge' => 'invalid_editorial_badge',
             'tenantId.required' => 'tenant_required_for_classification',
             'tenantId' => 'invalid_tenant',
             'sectionId' => 'invalid_section',
@@ -74,26 +80,34 @@ class ArticleFormRequest extends ApiRequest
 
     public function fields(): array
     {
-        $tenantNeeded = in_array($this->input('classification'), Article::TENANT_CLASSIFICATIONS, true);
+        $tenantNeeded = $this->needsTenant();
 
-        // Left out, the kind stays as it is (a new article is an `article`).
-        return ($this->filled('kind') ? ['kind' => $this->input('kind')] : []) + [
-            'title' => trim($this->input('title')),
-            'summary' => $this->input('summary'),
-            'body' => $this->input('body'),
-            'language' => $this->input('language'),
-            'classification' => $this->input('classification'),
-            'tenant_id' => $tenantNeeded || $this->filled('tenantId')
-                ? Tenant::where('cuid', $this->input('tenantId'))->value('id')
-                : null,
-            'section_id' => $this->filled('sectionId') ? MagazineSection::where('cuid', $this->input('sectionId'))->value('id') : null,
-            'issue_id' => $this->filled('issueId') ? Issue::where('cuid', $this->input('issueId'))->value('id') : null,
-            'author_name' => trim($this->input('authorName')),
-            'audiences' => array_values(array_unique($this->input('audiences', []))),
-            'is_sponsored' => $this->boolean('isSponsored'),
-            'source' => $this->input('source'),
-            'rights_note' => $this->input('rightsNote'),
-        ];
+        // Left out, the kind and the access level stay as they are (a new article is an open `article`).
+        return ($this->filled('kind') ? ['kind' => $this->input('kind')] : [])
+            + ($this->filled('accessLevel') ? ['access_level' => $this->input('accessLevel')] : []) + [
+                'title' => trim($this->input('title')),
+                'summary' => $this->input('summary'),
+                'body' => $this->input('body'),
+                'language' => $this->input('language'),
+                'classification' => $this->input('classification'),
+                'editorial_badge' => $this->input('editorialBadge') ?: null,
+                'tenant_id' => $tenantNeeded || $this->filled('tenantId')
+                    ? Tenant::where('cuid', $this->input('tenantId'))->value('id')
+                    : null,
+                'section_id' => $this->filled('sectionId') ? MagazineSection::where('cuid', $this->input('sectionId'))->value('id') : null,
+                'issue_id' => $this->filled('issueId') ? Issue::where('cuid', $this->input('issueId'))->value('id') : null,
+                'author_name' => trim($this->input('authorName')),
+                'audiences' => array_values(array_unique($this->input('audiences', []))),
+                'is_sponsored' => $this->boolean('isSponsored'),
+                'source' => $this->input('source'),
+                'rights_note' => $this->input('rightsNote'),
+            ];
+    }
+
+    private function needsTenant(): bool
+    {
+        return in_array($this->input('classification'), Article::TENANT_CLASSIFICATIONS, true)
+            || $this->input('accessLevel') === 'organization';
     }
 
     public function tagIds(): array

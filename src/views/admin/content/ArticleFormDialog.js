@@ -23,10 +23,15 @@ import { localName, pickLang } from 'src/views/admin/billing/format'
 import { currentCommunity } from 'src/configs/community'
 
 // Same lists as App\Models\Article.
-export const CLASSIFICATIONS = ['public', 'members', 'academic', 'institutional', 'government', 'confidential']
+// The institutional classification: which kind of organization the content belongs to.
+export const CLASSIFICATIONS = ['public', 'institutional', 'government', 'academic', 'professional', 'restricted']
 export const TENANT_CLASSIFICATIONS = ['institutional', 'government']
-// An article, or a literary story listed on the magazine's Stories tab.
-export const KINDS = ['article', 'story']
+// Who may read it. `followers` is only for members' own stories, so it is offered only on an article that has it.
+export const ACCESS_LEVELS = ['open', 'registered', 'organization', 'restricted']
+// The content type: an article, a story, or one of the magazine's tabs (research, reports, studies, analysis).
+export const KINDS = ['article', 'story', 'research', 'report', 'study', 'analysis']
+// The editorial badge: what the article is about.
+export const EDITORIAL_BADGES = ['educational', 'cultural', 'technical', 'scientific', 'social', 'economic']
 export const AUDIENCES = ['teachers', 'researchers', 'school_leaders', 'students', 'parents', 'decision_makers']
 
 const emptyArticle = {
@@ -38,6 +43,8 @@ const emptyArticle = {
   sectionId: '',
   issueId: '',
   classification: 'public',
+  accessLevel: 'open',
+  editorialBadge: '',
   tenant: null,
   authorName: '',
   audiences: [],
@@ -57,6 +64,8 @@ const toForm = article => ({
   sectionId: article.sectionId || '',
   issueId: article.issueId || '',
   classification: article.classification,
+  accessLevel: article.accessLevel || 'open',
+  editorialBadge: article.editorialBadge || '',
   tenant: article.tenantId
     ? { id: article.tenantId, nameAr: article.tenantNameAr, nameEn: article.tenantNameEn }
     : null,
@@ -94,7 +103,9 @@ const ArticleFormDialog = ({
   })
 
   const classification = watch('classification')
-  const needsTenant = TENANT_CLASSIFICATIONS.includes(classification)
+  const accessLevel = watch('accessLevel')
+  const needsTenant = TENANT_CLASSIFICATIONS.includes(classification) || accessLevel === 'organization'
+  const accessLevels = article?.accessLevel === 'followers' ? ['followers', ...ACCESS_LEVELS] : ACCESS_LEVELS
 
   const submit = data => {
     const { tenant, ...rest } = data
@@ -102,6 +113,7 @@ const ArticleFormDialog = ({
       ...rest,
       sectionId: rest.sectionId || null,
       issueId: rest.issueId || null,
+      editorialBadge: rest.editorialBadge || null,
       tenantId: needsTenant ? tenant?.id || null : null
     })
   }
@@ -205,7 +217,7 @@ const ArticleFormDialog = ({
               />
             </Grid>
 
-            <Grid item xs={12} md={needsTenant ? 6 : 12}>
+            <Grid item xs={12} md={4}>
               <Controller
                 name='classification'
                 control={control}
@@ -226,8 +238,51 @@ const ArticleFormDialog = ({
                 )}
               />
             </Grid>
+            <Grid item xs={12} md={4}>
+              <Controller
+                name='accessLevel'
+                control={control}
+                render={({ field }) => (
+                  <CustomTextField
+                    {...field}
+                    select
+                    fullWidth
+                    label={t('admin.content.field.accessLevel')}
+                    helperText={t('admin.content.accessLevelHint')}
+                  >
+                    {accessLevels.map(value => (
+                      <MenuItem key={value} value={value}>
+                        {t(`admin.content.accessLevel.${value}`)}
+                      </MenuItem>
+                    ))}
+                  </CustomTextField>
+                )}
+              />
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <Controller
+                name='editorialBadge'
+                control={control}
+                render={({ field }) => (
+                  <CustomTextField
+                    {...field}
+                    select
+                    fullWidth
+                    label={t('admin.content.field.editorialBadge')}
+                    helperText={t('admin.content.editorialBadgeHint')}
+                  >
+                    <MenuItem value=''>{t('admin.content.none')}</MenuItem>
+                    {EDITORIAL_BADGES.map(value => (
+                      <MenuItem key={value} value={value}>
+                        {t(`admin.content.badge.${value}`)}
+                      </MenuItem>
+                    ))}
+                  </CustomTextField>
+                )}
+              />
+            </Grid>
             {needsTenant ? (
-              <Grid item xs={12} md={6}>
+              <Grid item xs={12}>
                 <Controller
                   name='tenant'
                   control={control}

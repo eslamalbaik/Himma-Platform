@@ -16,11 +16,11 @@ class ReadController extends Controller
 {
     public function articles(Request $request)
     {
-        // The home feed shows public stories only. A profile page (`authorHandle`, `tenantSlug`) and the
+        // The home feed shows open stories (and those for registered members once signed in). A profile page (`authorHandle`, `tenantSlug`) and the
         // following feed (`following=1`) also include what the signed-in reader may see because they follow.
         $viewer = $request->user();
         $personal = $request->filled('authorHandle') || $request->filled('tenantSlug') || ($viewer && $request->boolean('following'));
-        $query = ($personal ? Article::visibleTo($viewer) : Article::readable())->with(['section', 'tenant', 'tags', 'author', 'issue']);
+        $query = ($personal ? Article::visibleTo($viewer) : Article::listedFor($viewer))->with(['section', 'tenant', 'tags', 'author', 'issue']);
         if (! $request->filled('authorHandle') && ! $request->filled('tenantSlug')) {
             Community::scope($query, $request, 'language');
         }
@@ -45,7 +45,7 @@ class ReadController extends Controller
         if ($sectionId = $request->query('sectionId')) {
             $query->whereHas('section', fn ($q) => $q->where('cuid', $sectionId));
         }
-        // `kind=story` lists the magazine's stories (القصص).
+        // `kind=story` lists the magazine's stories (القصص); research, report, study and analysis have tabs too.
         if (in_array($kind = $request->query('kind'), Article::KINDS, true)) {
             $query->where('kind', $kind);
         }
@@ -86,21 +86,25 @@ class ReadController extends Controller
     }
 
     // A published story the reader may not open: followers-only and organization-only stories say who to follow
-    // or that the reader must belong to the organization (so the page can offer the right button); anything
+    // or that the reader must belong to the organization (so the page can offer the right button), and one for
+    // registered members asks a guest to sign in; anything
     // else answers 404 like a story that does not exist.
     private function gated(string $cuid)
     {
         $article = Article::with(['author', 'tenant'])->where('cuid', $cuid)->where('status', 'published')->first();
 
-        if ($article && $article->classification === 'followers') {
+        if ($article && $article->access_level === 'followers') {
             $target = $article->author && $article->author->handle
                 ? ['type' => 'person', 'key' => $article->author->handle]
                 : ($article->tenant ? ['type' => 'organization', 'key' => $article->tenant->slug] : null);
 
             return response()->json(['error' => ['code' => 'followers_only'], 'target' => $target], 403);
         }
-        if ($article && $article->classification === 'institutional') {
+        if ($article && $article->access_level === 'organization') {
             return $this->error('members_only', 403);
+        }
+        if ($article && $article->access_level === 'registered') {
+            return $this->error('login_required', 403);
         }
 
         return $this->error('not_found', 404);
