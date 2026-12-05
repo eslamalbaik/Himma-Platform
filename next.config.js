@@ -31,6 +31,11 @@ const config = {
     }
   },
 
+  // AI Center runs (Gemini) can take longer than the proxy's default 30 s.
+  experimental: {
+    proxyTimeout: 120000
+  },
+
   // The backend is now Laravel (see backend/). Proxied so the browser only ever talks to
   // this origin — the httpOnly session cookie Laravel sets stays first-party, no CORS needed.
   async rewrites() {

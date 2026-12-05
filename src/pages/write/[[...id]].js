@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next'
 import SiteShell from 'src/views/site/SiteShell'
 import SiteHeader, { pillSx } from 'src/views/site/SiteHeader'
 import StoryEditor from 'src/views/site/StoryEditor'
+import AiAssistantDialog from 'src/views/ai/AiAssistantDialog'
 
 // ** Hooks
 import { useAuth } from 'src/hooks/useAuth'
@@ -66,6 +67,9 @@ const WritePage = () => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [sections, setSections] = useState([])
+  const [aiOpen, setAiOpen] = useState(false)
+  // StoryEditor keeps its own blocks: a new key makes it read a body the AI assistant replaced.
+  const [bodyKey, setBodyKey] = useState(0)
 
   // The id of a draft created here: the page already holds its text, so it is not fetched again.
   const createdId = useRef(null)
@@ -163,6 +167,14 @@ const WritePage = () => {
     }
   }
 
+  // A suggestion the writer chose in the AI assistant (title, summary, body or section).
+  const applyAi = (field, value) => {
+    setStory(prev => ({ ...prev, [field]: value }))
+    if (field === 'body') setBodyKey(key => key + 1)
+    setDirty(true)
+    toast.success(t('ai.applied'))
+  }
+
   const canSubmit = ['draft', 'rejected'].includes(status)
   const font = serifFont(story.language)
 
@@ -171,6 +183,11 @@ const WritePage = () => {
       <Typography variant='body2' sx={{ color: 'text.secondary', display: { xs: 'none', md: 'block' } }}>
         {busy ? t('site.write.saving') : dirty ? t('site.write.unsaved') : t(`site.status.${status}`)}
       </Typography>
+      {editable ? (
+        <Button variant='text' size='small' onClick={() => setAiOpen(true)} sx={{ borderRadius: 99 }}>
+          {t('ai.assistant')}
+        </Button>
+      ) : null}
       {editable ? (
         <Button
           variant='outlined'
@@ -365,6 +382,7 @@ const WritePage = () => {
               sx={{ fontSize: { xs: '1.15rem', md: '1.3rem' }, color: 'text.secondary', mb: 6 }}
             />
             <StoryEditor
+              key={bodyKey}
               value={story.body}
               language={story.language}
               disabled={!editable}
@@ -381,6 +399,9 @@ const WritePage = () => {
           </Box>
         )}
       </Box>
+      {editable ? (
+        <AiAssistantDialog open={aiOpen} onClose={() => setAiOpen(false)} story={story} onApply={applyAi} />
+      ) : null}
     </SiteShell>
   )
 }

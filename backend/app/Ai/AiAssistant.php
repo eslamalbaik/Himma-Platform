@@ -1,0 +1,376 @@
+<?php
+
+namespace App\Ai;
+
+use App\Models\AiUsage;
+use App\Models\Article;
+use App\Models\MagazineSection;
+use App\Models\Setting;
+use App\Models\Tag;
+use App\Models\User;
+
+// The AI Center (REQUIREMENTS.md §8, §11.2) on Google Gemini. Each task is one prompt and one JSON schema;
+// the answer is written in the community's language. AI assists, people decide (AI policy, §8.7): nothing here
+// changes an article, it only suggests. Every run, answered or failed, is kept in `ai_usages` (AI-P-02).
+class AiAssistant
+{
+    // The writer's assistant (§8.1), the quiz (§11.2) and the pre-review check (§8.2). Members may use these
+    // from their editor too.
+    public const WRITER_TASKS = ['titles', 'improve', 'summary', 'tags', 'questions', 'quiz', 'precheck'];
+
+    // For editors in the dashboard: compliance detection (§8.3), the smart editor's report (§8.4) and the
+    // monthly issue draft (§8.5).
+    public const EDITOR_TASKS = ['compliance', 'editor_report', 'issue_draft'];
+
+    public const TASKS = [...self::WRITER_TASKS, ...self::EDITOR_TASKS];
+
+    // Models the owner can pick in Settings → AI (checked against the key on 2026-12-05).
+    public const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-pro-latest'];
+
+    // The ten items of the pre-review check, in the order of §8.2.
+    public const PRECHECK_ITEMS = [
+        'source', 'originality', 'similarity', 'image_rights', 'language',
+        'claims', 'privacy', 'sensitive', 'advertising', 'conflict_of_interest',
+    ];
+
+    public const PRECHECK_RESULTS = ['ready', 'human_review', 'needs_changes'];
+
+    public const CONTENT_TYPES = ['news', 'opinion', 'research', 'advertisement', 'other'];
+
+    public const NOMINATIONS = ['best_article', 'most_impactful', 'most_read', 'best_writer', 'best_academic', 'best_emirati'];
+
+    public const MAX_TEXT = 30000;
+
+    public static function settingsDefaults(): array
+    {
+        return [
+            'enabled' => true,
+            'model' => config('services.gemini.model'),
+            'membersEnabled' => true,
+            'dailyLimit' => 50,
+            'tasks' => self::TASKS,
+        ];
+    }
+
+    public static function settings(): array
+    {
+        $settings = Setting::group('ai', self::settingsDefaults());
+        if (! in_array($settings['model'], self::MODELS, true)) {
+            $settings['model'] = in_array(config('services.gemini.model'), self::MODELS, true)
+                ? config('services.gemini.model') : self::MODELS[0];
+        }
+        $settings['tasks'] = array_values(array_intersect(self::TASKS, (array) $settings['tasks']));
+
+        return $settings;
+    }
+
+    // What the dashboard and the writer's editor need to know before showing the assistant.
+    public static function status(): array
+    {
+        $settings = self::settings();
+
+        return [
+            'configured' => Gemini::configured(),
+            'enabled' => (bool) $settings['enabled'],
+            'membersEnabled' => (bool) $settings['membersEnabled'],
+            'model' => $settings['model'],
+            'tasks' => $settings['tasks'],
+            'dailyLimit' => (int) $settings['dailyLimit'],
+        ];
+    }
+
+    /**
+     * Runs one task and logs it. $input: title, body (plain text), language (`ar|en`), article (optional),
+     * community, source (`admin|member`).
+     *
+     * @throws AiException
+     */
+    public static function run(User $user, string $task, array $input): array
+    {
+        $settings = self::settings();
+
+        if (! Gemini::configured()) {
+            throw new AiException('ai_not_configured', 503);
+        }
+        if (! $settings['enabled'] || ($input['source'] === 'member' && ! $settings['membersEnabled'])) {
+            throw new AiException('ai_disabled', 403);
+        }
+        if (! in_array($task, $settings['tasks'], true)) {
+            throw new AiException('ai_task_disabled', 403);
+        }
+        $limit = (int) $settings['dailyLimit'];
+        if ($limit > 0 && AiUsage::where('user_id', $user->id)->where('created_at', '>=', now()->startOfDay())->count() >= $limit) {
+            throw new AiException('ai_limit_reached', 429);
+        }
+
+        [$prompt, $schema] = self::prompt($task, $input);
+        $started = microtime(true);
+        $usage = [
+            'community' => $input['community'],
+            'user_id' => $user->id,
+            'article_id' => $input['article']?->id,
+            'task' => $task,
+            'source' => $input['source'],
+            'model' => $settings['model'],
+            'input_chars' => mb_strlen($input['title'].$input['body']),
+        ];
+
+        try {
+            $answer = Gemini::json($settings['model'], self::system($input['language']), $prompt, $schema);
+        } catch (AiException $e) {
+            AiUsage::create($usage + [
+                'status' => 'failed', 'error_code' => $e->errorCode, 'duration_ms' => self::since($started),
+            ]);
+            throw $e;
+        }
+
+        $result = self::clean($task, $answer['data'], $input);
+        $row = AiUsage::create($usage + [
+            'status' => 'ok',
+            'prompt_tokens' => $answer['promptTokens'],
+            'output_tokens' => $answer['outputTokens'],
+            'duration_ms' => self::since($started),
+            'result' => $result,
+        ]);
+
+        return [
+            'id' => $row->cuid,
+            'task' => $task,
+            'model' => $settings['model'],
+            'language' => $input['language'],
+            'readingMinutes' => self::readingMinutes($input['body']),
+            'result' => $result,
+        ];
+    }
+
+    // AI-W-05: reading time needs no model. About 200 words a minute, at least one minute for any text.
+    public static function readingMinutes(string $text): int
+    {
+        $words = count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY));
+
+        return $words ? max(1, (int) ceil($words / 200)) : 0;
+    }
+
+    // HTML from the editors becomes plain text, cut at MAX_TEXT characters.
+    public static function plain(?string $html): string
+    {
+        $text = html_entity_decode(strip_tags(preg_replace('/<(br|\/p|\/h\d|\/li|\/blockquote)[^>]*>/i', "\n", (string) $html)));
+
+        return trim(preg_replace("/\n{3,}/", "\n\n", $text));
+    }
+
+    private static function since(float $started): int
+    {
+        return (int) round((microtime(true) - $started) * 1000);
+    }
+
+    private static function system(string $language): string
+    {
+        $lang = $language === 'en' ? 'English' : 'Modern Standard Arabic';
+
+        return 'You are the editorial AI assistant of Hinnah (هنّة), a digital publishing platform for writers, researchers '
+            .'and organizations in the UAE. You help writers and editors; you never replace human editorial responsibility. '
+            ."Write every value of your answer in {$lang}, except fixed codes listed in the schema. Do not invent facts, "
+            .'sources, names or figures. Base your answer only on the text you are given. Answer with JSON that follows the schema.';
+    }
+
+    private static function article(array $input): string
+    {
+        return "Title: {$input['title']}\n\nText:\n{$input['body']}";
+    }
+
+    private static function strings(string $description, ?int $max = null): array
+    {
+        return ['type' => 'ARRAY', 'description' => $description, 'items' => ['type' => 'STRING']] + ($max ? ['maxItems' => $max] : []);
+    }
+
+    private static function object(array $properties): array
+    {
+        return ['type' => 'OBJECT', 'properties' => $properties, 'required' => array_keys($properties)];
+    }
+
+    private static function enum(array $values): array
+    {
+        return ['type' => 'STRING', 'enum' => $values];
+    }
+
+    // [prompt, schema] for each task.
+    private static function prompt(string $task, array $input): array
+    {
+        $text = self::article($input);
+
+        return match ($task) {
+            'titles' => [
+                "Suggest five strong titles, each with a subtitle, for this article. Keep them accurate to its content.\n\n$text",
+                self::object(['titles' => ['type' => 'ARRAY', 'items' => self::object(['title' => ['type' => 'STRING'], 'subtitle' => ['type' => 'STRING']])]]),
+            ],
+            'improve' => [
+                'Improve the language of this text: grammar, spelling, punctuation, word choice and flow. Keep the meaning, the '
+                .'voice and the paragraphs (separated by a blank line). Keep these marks exactly as they are: "## " subheadings, '
+                .'"> " quotes, **bold**, *italic*, [links](url), picture lines ![...](...) and video lines @[video](...). '
+                ."Return the whole improved text and a short list of the main changes.\n\n$text",
+                self::object(['improvedText' => ['type' => 'STRING'], 'changes' => self::strings('The main changes', 10)]),
+            ],
+            'summary' => [
+                "Summarize this article in one paragraph of 60 to 90 words, then list its key points.\n\n$text",
+                self::object(['summary' => ['type' => 'STRING'], 'keyPoints' => self::strings('Key points', 6)]),
+            ],
+            'tags' => [
+                "Suggest up to three magazine sections for this article, chosen only from this list:\n"
+                .implode("\n", self::sectionNames($input['language']))
+                ."\n\nThen suggest five to eight short tags. Prefer existing tags when they fit: "
+                .implode(', ', self::tagNames($input['language']))."\n\n$text",
+                self::object(['sections' => self::strings('Section names copied exactly from the list', 3), 'tags' => self::strings('Tags', 8)]),
+            ],
+            'questions' => [
+                "Suggest five open questions that invite readers to discuss this article.\n\n$text",
+                self::object(['questions' => self::strings('Discussion questions', 6)]),
+            ],
+            'quiz' => [
+                'Write five multiple-choice questions that check a reader understood this article. Each has four options, '
+                ."the index (0 to 3) of the right one, and a one-sentence explanation.\n\n$text",
+                self::object(['questions' => ['type' => 'ARRAY', 'items' => self::object([
+                    'question' => ['type' => 'STRING'],
+                    'options' => self::strings('Four options', 4),
+                    'answerIndex' => ['type' => 'INTEGER'],
+                    'explanation' => ['type' => 'STRING'],
+                ])]]),
+            ],
+            'precheck' => [
+                'Check this article before it is sent to a human editor. For each item give pass, warn or fail with a short '
+                .'note: source (are sources named), originality, similarity (does it look copied), image_rights (images or '
+                .'material that may need rights), language, claims (claims that need evidence), privacy (personal data), '
+                .'sensitive (sensitive content), advertising (hidden advertising), conflict_of_interest. Then the overall '
+                .'result: ready (send to the editor), human_review (send with a warning) or needs_changes (back to the '
+                ."writer), and a one-sentence summary.\n\n$text",
+                self::object([
+                    'result' => self::enum(self::PRECHECK_RESULTS),
+                    'items' => ['type' => 'ARRAY', 'items' => self::object([
+                        'item' => self::enum(self::PRECHECK_ITEMS),
+                        'status' => self::enum(['pass', 'warn', 'fail']),
+                        'note' => ['type' => 'STRING'],
+                    ])],
+                    'summary' => ['type' => 'STRING'],
+                ]),
+            ],
+            'compliance' => [
+                'Media compliance check of this text: its content type (news, opinion, research, advertisement or other), '
+                .'whether it looks sponsored and why, statements that need a source, personal names and personal data it '
+                ."contains, images or material that may need rights, and a one-sentence summary.\n\n$text",
+                self::object([
+                    'contentType' => self::enum(self::CONTENT_TYPES),
+                    'sponsored' => ['type' => 'BOOLEAN'],
+                    'sponsoredNote' => ['type' => 'STRING'],
+                    'claimsNeedingSource' => self::strings('Statements that need a source', 10),
+                    'personalData' => self::strings('Names and personal data found', 10),
+                    'rightsConcerns' => self::strings('Material that may need rights', 10),
+                    'summary' => ['type' => 'STRING'],
+                ]),
+            ],
+            'editor_report' => [
+                'Write a report for the human editor before approval: a quality score from 0 to 100, strengths, what needs '
+                ."improvement, and one concrete recommendation.\n\n$text",
+                self::object([
+                    'score' => ['type' => 'INTEGER'],
+                    'strengths' => self::strings('Strengths', 6),
+                    'improvements' => self::strings('Needs improvement', 6),
+                    'recommendation' => ['type' => 'STRING'],
+                ]),
+            ],
+            'issue_draft' => [
+                "Propose the draft of this month's magazine issue from these published articles (one per line: id | title | "
+                .'type | section | author | comments | summary). Nominate one article for each category you can support '
+                .'(best_article, most_impactful, most_read, best_writer, best_academic, best_emirati), using comments as the '
+                .'only reading figure. Then suggest the issue title, its theme, a short editorial introduction and the '
+                ."articles in order. Use only the ids given. The final approval of the issue is always human.\n\n"
+                .self::issueCandidates($input),
+                self::object([
+                    'title' => ['type' => 'STRING'],
+                    'theme' => ['type' => 'STRING'],
+                    'intro' => ['type' => 'STRING'],
+                    'nominations' => ['type' => 'ARRAY', 'items' => self::object([
+                        'category' => self::enum(self::NOMINATIONS), 'articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING'],
+                    ])],
+                    'articles' => ['type' => 'ARRAY', 'items' => self::object(['articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING']])],
+                ]),
+            ],
+        };
+    }
+
+    private static function sectionNames(string $language): array
+    {
+        return MagazineSection::where('is_active', true)->orderBy('sort_order')
+            ->pluck($language === 'en' ? 'name_en' : 'name_ar')->filter()->values()->all();
+    }
+
+    private static function tagNames(string $language): array
+    {
+        return Tag::orderBy('id')->limit(100)->pluck($language === 'en' ? 'name_en' : 'name_ar')->filter()->values()->all();
+    }
+
+    // The community's articles published in the last 30 days (at most 60), for the issue draft (§8.5).
+    public static function issueArticles(string $community)
+    {
+        return Article::where('language', $community)->where('status', 'published')
+            ->where('published_at', '>=', now()->subDays(30))
+            ->with('section')->withCount('comments')
+            ->orderByDesc('published_at')->limit(60)->get();
+    }
+
+    private static function issueCandidates(array $input): string
+    {
+        $name = $input['language'] === 'en' ? 'name_en' : 'name_ar';
+
+        return $input['candidates']->map(fn (Article $a) => implode(' | ', [
+            $a->cuid, $a->title, $a->kind, $a->section?->{$name} ?? '-', $a->author_name ?? '-', $a->comments_count,
+            mb_substr(str_replace("\n", ' ', (string) $a->summary), 0, 200),
+        ]))->implode("\n");
+    }
+
+    // Keeps only what the schema allows and drops ids the model made up.
+    private static function clean(string $task, array $data, array $input): array
+    {
+        $list = fn ($value) => array_values(array_filter(array_map(
+            fn ($v) => is_string($v) ? trim($v) : null, is_array($value) ? $value : []
+        )));
+
+        switch ($task) {
+            case 'tags':
+                $sections = MagazineSection::where('is_active', true)->get();
+                $name = $input['language'] === 'en' ? 'name_en' : 'name_ar';
+                $data['sections'] = collect($list($data['sections'] ?? []))
+                    ->map(fn ($n) => $sections->firstWhere($name, $n))->filter()->unique('id')
+                    ->map(fn ($s) => ['id' => $s->cuid, 'name' => $s->{$name}])->values()->all();
+                $data['tags'] = $list($data['tags'] ?? []);
+                break;
+            case 'precheck':
+                $data['result'] = in_array($data['result'] ?? null, self::PRECHECK_RESULTS, true) ? $data['result'] : 'human_review';
+                $data['items'] = collect($data['items'] ?? [])
+                    ->filter(fn ($i) => in_array($i['item'] ?? null, self::PRECHECK_ITEMS, true))->unique('item')
+                    ->sortBy(fn ($i) => array_search($i['item'], self::PRECHECK_ITEMS, true))->values()->all();
+                break;
+            case 'editor_report':
+                $data['score'] = max(0, min(100, (int) ($data['score'] ?? 0)));
+                break;
+            case 'quiz':
+                $data['questions'] = collect($data['questions'] ?? [])
+                    ->filter(fn ($q) => is_array($q['options'] ?? null) && isset($q['options'][(int) ($q['answerIndex'] ?? -1)]))
+                    ->values()->all();
+                break;
+            case 'issue_draft':
+                $byId = $input['candidates']->keyBy('cuid');
+                $ref = fn ($id) => $byId->has($id) ? ['id' => $id, 'title' => $byId[$id]->title] : null;
+                $data['nominations'] = collect($data['nominations'] ?? [])
+                    ->filter(fn ($n) => in_array($n['category'] ?? null, self::NOMINATIONS, true) && $ref($n['articleId'] ?? null))
+                    ->map(fn ($n) => ['category' => $n['category'], 'article' => $ref($n['articleId']), 'reason' => $n['reason'] ?? ''])
+                    ->unique('category')->values()->all();
+                $data['articles'] = collect($data['articles'] ?? [])
+                    ->filter(fn ($a) => $ref($a['articleId'] ?? null))
+                    ->map(fn ($a) => ['article' => $ref($a['articleId']), 'reason' => $a['reason'] ?? ''])
+                    ->unique(fn ($a) => $a['article']['id'])->values()->all();
+                break;
+        }
+
+        return $data;
+    }
+}

@@ -21,6 +21,7 @@ const sources = [
   'src/hooks',
   'src/views/admin',
   'src/views/site',
+  'src/views/ai',
   'src/pages/index.js',
   'src/pages/join.js',
   'src/pages/stories',

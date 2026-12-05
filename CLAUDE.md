@@ -91,6 +91,25 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   story `audience` (`public|followers|institutional`) maps to it through `Article::AUDIENCE_ACCESS`. The linked
   organization is `tenant_id`, the author or submitting body `author_name`, the review state `status`. Texts
   `admin.content.kind|badge|classification|accessLevel.*`, `magazine.tabs.*`.
+- **AI Center (مركز الذكاء الاصطناعي، 2026-12-05):** REQUIREMENTS.md §8 and §11.2 on Google Gemini
+  (`App\Ai\Gemini`: `generateContent` with a JSON schema; key `GEMINI_API_KEY` in `backend/.env` only, never in git
+  or docs; `config('services.gemini')`). `App\Ai\AiAssistant` holds ten tasks, each one prompt and one schema, answered
+  in the community's language: writer tasks `titles|improve|summary|tags|questions|quiz|precheck` (members may use them)
+  and editor tasks `compliance|editor_report|issue_draft` (the issue draft reads the community's articles published in the
+  last 30 days and keeps only ids it was given). AI only suggests: nothing changes an article. Reading time is computed,
+  and the audio version (AI-W-06) is the browser's speech synthesis (`src/views/ai/ListenButton.js`), nothing sent.
+  Routes: `GET /api/admin/ai/status` (`read,ai_agent`), `POST /api/admin/ai/run` (`create,ai_agent`: super admin and
+  platform editor; the auditor reads only), `GET /api/admin/ai/usage[/{id}]` (`read,reports`), `GET|PUT
+  /api/admin/settings/ai` (`settings`), and for writers `GET /api/me/ai/status` + `POST /api/me/ai/run` (`create,stories`,
+  writer tasks, own stories only, 404 otherwise). Input is an `articleId` of the request's community or a pasted
+  `title`/`body`. Every run, answered or failed, is a row in `ai_usages` (append-only: who, task, article, model, tokens,
+  the generated `result`, never the text sent) and an audit row `ai.used|ai.failed` without the text (AI-P-02).
+  Settings → AI (`Setting` group `ai`): on/off, model (`AiAssistant::MODELS`), writers on/off, daily limit per person,
+  tasks offered. Pages: `/admin/ai-agent` (tabs of §8.8), `/admin/reports/ai`, `/admin/settings/ai`, and the
+  "AI assistant" button in `/write` (`src/views/ai/AiAssistantDialog.js`; "Use" applies a title, summary, body or
+  section). Shared result view `src/views/ai/AiResult.js`. Error codes `errors.ai_*`, texts `ai.*`, `admin.ai.*`,
+  `admin.settings.ai.*`, `admin.reports.ai.*`; the policy text is `ai.policy`. Tests fake Gemini (`Http::fake`).
+  `next.config.js` raises the proxy timeout to 120 s because a run can take 5 to 30 s.
 - **Language communities (قرار المالك، 2026-11-15):** Hinnah is two communities, like Quora's language sites:
   Arabic at `/`, English at `/en/...` (Next.js `i18n` routing in `next.config.js`; the path is both the interface
   language and the community, in the dashboard too: the English community's dashboard is `/en/admin`, in English).

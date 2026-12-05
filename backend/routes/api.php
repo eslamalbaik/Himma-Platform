@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AdminStatsController;
+use App\Http\Controllers\Api\Ai\AiCenterController;
+use App\Http\Controllers\Api\Ai\AiSettingsController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Billing\BillingSettingsController;
@@ -16,8 +18,8 @@ use App\Http\Controllers\Api\Cards\CardRequestController;
 use App\Http\Controllers\Api\Cards\MembershipCardController;
 use App\Http\Controllers\Api\Cards\MembershipCheckInController;
 use App\Http\Controllers\Api\Cards\MyMembershipController;
-use App\Http\Controllers\Api\Cards\PublicMembershipController;
 use App\Http\Controllers\Api\Cards\PublicCardController;
+use App\Http\Controllers\Api\Cards\PublicMembershipController;
 use App\Http\Controllers\Api\Cards\SmartCardController;
 use App\Http\Controllers\Api\Community\BroadcastController;
 use App\Http\Controllers\Api\Community\FollowController;
@@ -145,6 +147,13 @@ Route::prefix('me')->middleware(['auth.api', 'not_maintenance'])->group(function
     });
 });
 
+// The writer's AI assistant in `/write` (the writer's tasks only, on the member's own community and stories).
+// Settings → AI can turn it off for members.
+Route::prefix('me/ai')->middleware(['auth.api', 'not_maintenance'])->group(function () {
+    Route::get('status', [AiCenterController::class, 'status'])->middleware('ability:create,stories');
+    Route::post('run', [AiCenterController::class, 'run'])->middleware(['same_origin', 'ability:create,stories', 'throttle:20,1']);
+});
+
 // Pictures inside a story. Whoever may write stories may add pictures to them.
 Route::post('me/media', [StoryImageController::class, 'store'])
     ->middleware(['auth.api', 'not_maintenance', 'same_origin:multipart', 'ability:create,stories', 'throttle:30,1']);
@@ -166,6 +175,13 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
     Route::get('users', [UserController::class, 'index'])->middleware('ability:read,users');
     Route::get('settings', [PlatformSettingController::class, 'show'])->middleware('ability:read,settings');
     Route::get('settings/notifications', [NotificationSettingsController::class, 'show'])->middleware('ability:read,settings');
+    Route::get('settings/ai', [AiSettingsController::class, 'show'])->middleware('ability:read,settings');
+
+    // The AI Center (Gemini): running a task needs `create,ai_agent`; the usage report is under Reports.
+    Route::get('ai/status', [AiCenterController::class, 'status'])->middleware('ability:read,ai_agent');
+    Route::post('ai/run', [AiCenterController::class, 'run'])->middleware(['same_origin', 'ability:create,ai_agent', 'throttle:20,1']);
+    Route::get('ai/usage', [AiCenterController::class, 'usage'])->middleware('ability:read,reports');
+    Route::get('ai/usage/{cuid}', [AiCenterController::class, 'showUsage'])->middleware('ability:read,reports');
 
     // The signed-in user's own alerts: no ability needed, a user only sees and marks their own.
     Route::get('notifications', [MyNotificationController::class, 'index']);
@@ -173,6 +189,7 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
 
     Route::middleware('same_origin')->group(function () {
         Route::put('settings/notifications', [NotificationSettingsController::class, 'update'])->middleware('ability:update,settings');
+        Route::put('settings/ai', [AiSettingsController::class, 'update'])->middleware('ability:update,settings');
         Route::post('tenants', [TenantController::class, 'store'])->middleware('ability:create,tenants');
         Route::put('tenants/{tenant}', [TenantController::class, 'update'])->middleware('ability:update,tenants');
         Route::delete('tenants/{tenant}', [TenantController::class, 'destroy'])->middleware('ability:delete,tenants');
