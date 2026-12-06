@@ -1,4 +1,4 @@
-// The membership tree (شجرة العضوية) of one card, shared by the dashboard and the member's own page.
+// The membership tree (مشجرة العضوية) of one card, shared by the dashboard and the member's own page.
 // `api` is `/api/admin/memberships` (staff: the whole main membership) or `/api/me/cards` (a member: the branch under
 // their own card). From a member: add a sub-member, edit it, move it with its branch, and export the tree; search
 // keeps the matching members and the members above them.

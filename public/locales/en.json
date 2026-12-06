@@ -2102,6 +2102,7 @@
   "membership.mine.subtitle": "Your membership cards, what they allow and where they were used.",
   "membership.mine.empty": "No membership card has been issued to you yet.",
   "membership.tree.title": "Membership tree",
+  "membership.tree.multiLevel": "Multi-level",
   "membership.tree.help": "The main membership this card belongs to: the primary member at the top, then the sub-members on every level. Any member can add sub-members, who can add their own.",
   "membership.tree.about": "Any card can have sub-members, who can have their own, on several levels. A primary member heads its main membership.",
   "membership.tree.collapse": "Collapse",

@@ -327,7 +327,11 @@ const MembershipPage = () => {
       </Grid>
       <Grid item xs={12}>
         <Card>
-          <CardHeader title={t('membership.tree.title')} subheader={t('membership.tree.help')} />
+          <CardHeader
+            title={t('membership.tree.title')}
+            subheader={t('membership.tree.help')}
+            action={<Chip size='small' label={t('membership.tree.multiLevel')} />}
+          />
           <CardContent>
             <MembershipTree
               key={card.id}

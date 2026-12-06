@@ -69,11 +69,11 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   for one card). Members see their own cards at `/me/card` (`GET /api/me/cards`; an organization's admin also sees its
   institution card). Audit rows hold the code and type, never the holder's name or email. `community` follows the
   holder (`Community::current()` when issuing). Texts `membership.*`; seeded by `MembershipCardSeeder`.
-- **Membership tree (شجرة العضوية، 2026-12-06):** the cards form a multi-level tree. `membership_cards.parent_id` is the
+- **Membership tree (مشجرة العضوية، 2026-12-06):** the cards form a multi-level tree. `membership_cards.parent_id` is the
   card above (null = **primary member** العضو الأساسي), `root_id` the primary member's card that heads the **main
   membership** العضوية الرئيسية (its own id for a primary member), `depth` 0 for primary, and `relationship`
   (`config('membership.tree.relationships')`: spouse, child, parent, sibling, relative, employee, colleague, student,
-  partner, other) how a **sub-member** العضو الفرعي is related to the card above. The **membership ID** رقم العضوية is
+  partner, other) how a **sub-member** العضو التابع is related to the card above. The **membership ID** رقم العضوية is
   the card's unique `code`; the **membership status** is the card's own status (a parent's status does not change its
   sub-members, but no one can be added under a card that is not valid). Rules in `config/membership.php` → `tree`:
   `max_depth` (5 levels under the primary), `max_children` per card, `child_types` (which types may go under each

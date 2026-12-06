@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-// The membership tree (شجرة العضوية), shared by the dashboard (`/api/admin/memberships`) and the member's own
+// The membership tree (مشجرة العضوية), shared by the dashboard (`/api/admin/memberships`) and the member's own
 // branch (`/api/me/cards`): issuing a card (a primary member or a sub-member), moving a card with everything
 // under it, reading a tree and exporting it. Methods that can refuse return an error code instead of a card.
 class MembershipTree
