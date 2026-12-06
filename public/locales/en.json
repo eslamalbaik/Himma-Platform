@@ -2311,5 +2311,6 @@
   "errors.invalid_ai_task": "Pick a task from the list.",
   "errors.invalid_ai_model": "Pick a model from the list.",
   "errors.invalid_ai_daily_limit": "The daily limit is a number from 0 to 1000.",
-  "errors.invalid_ai_setting": "A setting has an invalid value."
+  "errors.invalid_ai_setting": "A setting has an invalid value.",
+  "errors.ai_busy": "Gemini is very busy right now. Try again in a minute."
 }

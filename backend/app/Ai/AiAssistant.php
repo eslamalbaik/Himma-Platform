@@ -125,7 +125,8 @@ class AiAssistant
         }
 
         $result = self::clean($task, $answer['data'], $input);
-        $row = AiUsage::create($usage + [
+        // Another model answers when the chosen one is busy (App\Ai\Gemini::FALLBACK_MODELS).
+        $row = AiUsage::create(['model' => $answer['model']] + $usage + [
             'status' => 'ok',
             'prompt_tokens' => $answer['promptTokens'],
             'output_tokens' => $answer['outputTokens'],
@@ -136,7 +137,7 @@ class AiAssistant
         return [
             'id' => $row->cuid,
             'task' => $task,
-            'model' => $settings['model'],
+            'model' => $answer['model'],
             'language' => $input['language'],
             'readingMinutes' => self::readingMinutes($input['body']),
             'result' => $result,

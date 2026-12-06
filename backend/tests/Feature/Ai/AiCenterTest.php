@@ -131,6 +131,29 @@ class AiCenterTest extends TestCase
         $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => 'نص'])->assertStatus(429)->assertJsonPath('error.code', 'ai_limit_reached');
     }
 
+    public function test_a_busy_model_hands_over_to_the_next_one(): void
+    {
+        $answer = ['candidates' => [['content' => ['parts' => [['text' => json_encode(['summary' => 'ملخص', 'keyPoints' => []])]]]]]];
+        Http::fake([
+            '*/models/gemini-3.5-flash:*' => Http::response(['error' => ['code' => 503, 'message' => 'high demand']], 503),
+            '*/models/gemini-3.5-flash-lite:*' => Http::response($answer),
+        ]);
+        $this->signIn('platform_editor');
+
+        $id = $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => 'نص'])->assertOk()
+            ->assertJsonPath('data.model', 'gemini-3.5-flash-lite')
+            ->json('data.id');
+        $this->assertDatabaseHas('ai_usages', ['cuid' => $id, 'status' => 'ok', 'model' => 'gemini-3.5-flash-lite']);
+    }
+
+    public function test_when_every_model_is_busy_the_writer_is_told_so(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 503]], 503)]);
+        $this->signIn('platform_editor');
+
+        $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => 'نص'])->assertStatus(503)->assertJsonPath('error.code', 'ai_busy');
+    }
+
     public function test_tags_keep_only_real_sections_and_the_precheck_keeps_known_items(): void
     {
         $section = MagazineSection::create(['name_ar' => 'التقنية', 'name_en' => 'Technology', 'axis' => 'knowledge', 'is_active' => true, 'sort_order' => 1]);

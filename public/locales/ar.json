@@ -2311,5 +2311,6 @@
   "errors.invalid_ai_task": "اختر مهمة من القائمة.",
   "errors.invalid_ai_model": "اختر نموذجًا من القائمة.",
   "errors.invalid_ai_daily_limit": "الحد اليومي رقم من 0 إلى 1000.",
-  "errors.invalid_ai_setting": "قيمة غير صالحة في الإعدادات."
+  "errors.invalid_ai_setting": "قيمة غير صالحة في الإعدادات.",
+  "errors.ai_busy": "خدمة Gemini مشغولة الآن بسبب ضغط كبير. حاول بعد دقيقة."
 }
