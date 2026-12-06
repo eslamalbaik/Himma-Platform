@@ -80,6 +80,22 @@ const Figures = ({ stats, color }) => {
   )
 }
 
+// The membership tree across the three types: every member, primary members and sub-members.
+const TreeFigures = ({ stats }) => {
+  const { t } = useTranslation()
+  const items = ['total', 'primary', 'sub', 'withSubMembers', 'deepest']
+
+  return (
+    <Grid container spacing={3}>
+      {items.map(key => (
+        <Grid item xs={6} sm={4} md key={key}>
+          <Figure label={t(`membership.tree.stats.${key}`)} value={stats[key] ?? 0} color='primary.main' />
+        </Grid>
+      ))}
+    </Grid>
+  )
+}
+
 const MembershipsPage = () => {
   const { t, i18n } = useTranslation()
   const lang = pickLang(i18n)
@@ -89,12 +105,19 @@ const MembershipsPage = () => {
   const [stats, setStats] = useState(null)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
+  const [level, setLevel] = useState('')
   const [expiringSoon, setExpiringSoon] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [checkingIn, setCheckingIn] = useState(false)
 
   const type = TYPES.includes(tab) ? tab : ''
-  const list = useApiList('/api/admin/memberships', { search, type, status, expiringSoon: expiringSoon ? 1 : '' })
+  const list = useApiList('/api/admin/memberships', {
+    search,
+    type,
+    status,
+    level,
+    expiringSoon: expiringSoon ? 1 : ''
+  })
 
   const loadStats = useCallback(() => {
     axios
@@ -142,6 +165,21 @@ const MembershipsPage = () => {
     ...(type
       ? []
       : [{ key: 'type', label: t('membership.column.type'), render: row => t(`membership.types.${row.type}`) }]),
+    {
+      key: 'level',
+      label: t('membership.tree.field.level'),
+      render: row => (
+        <Box>
+          <Typography variant='body2'>{t(`membership.tree.level.${row.level}`)}</Typography>
+          {row.parent ? (
+            <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+              {t('membership.tree.under')} {localName(row.parent, 'name', lang)}
+              {row.relationship ? ` · ${t(`membership.tree.relationship.${row.relationship}`)}` : ''}
+            </Typography>
+          ) : null}
+        </Box>
+      )
+    },
     {
       key: 'status',
       label: t('membership.column.status'),
@@ -198,6 +236,16 @@ const MembershipsPage = () => {
           <CardContent>
             {tab === 'overview' ? (
               <Grid container spacing={6}>
+                <Grid item xs={12}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+                    <Icon icon='tabler:sitemap' fontSize='1.4rem' />
+                    <Typography variant='h6'>{t('membership.tree.title')}</Typography>
+                  </Box>
+                  <Typography variant='body2' sx={{ color: 'text.secondary', mb: 3 }}>
+                    {t('membership.tree.about')}
+                  </Typography>
+                  {stats?.tree ? <TreeFigures stats={stats.tree} /> : null}
+                </Grid>
                 {TYPES.map(value => (
                   <Grid item xs={12} key={value}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
@@ -225,13 +273,26 @@ const MembershipsPage = () => {
                   </Box>
                 ) : null}
                 <Grid container spacing={4} sx={{ mb: 4, alignItems: 'center' }}>
-                  <Grid item xs={12} sm={5}>
+                  <Grid item xs={12} sm={4}>
                     <CustomTextField
                       fullWidth
                       value={search}
                       placeholder={t('membership.search')}
                       onChange={e => setSearch(e.target.value)}
                     />
+                  </Grid>
+                  <Grid item xs={6} sm={2}>
+                    <CustomTextField
+                      select
+                      fullWidth
+                      value={level}
+                      onChange={e => setLevel(e.target.value)}
+                      SelectProps={{ displayEmpty: true }}
+                    >
+                      <MenuItem value=''>{t('membership.tree.allLevels')}</MenuItem>
+                      <MenuItem value='primary'>{t('membership.tree.level.primary')}</MenuItem>
+                      <MenuItem value='sub'>{t('membership.tree.level.sub')}</MenuItem>
+                    </CustomTextField>
                   </Grid>
                   <Grid item xs={6} sm={3}>
                     <CustomTextField
@@ -249,7 +310,7 @@ const MembershipsPage = () => {
                       ))}
                     </CustomTextField>
                   </Grid>
-                  <Grid item xs={6} sm={4}>
+                  <Grid item xs={12} sm={3}>
                     <FormControlLabel
                       control={<Switch checked={expiringSoon} onChange={e => setExpiringSoon(e.target.checked)} />}
                       label={t('membership.expiringSoonOnly')}

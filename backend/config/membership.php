@@ -39,4 +39,21 @@ return [
 
     // A card is "expiring soon" this many days before it ends.
     'expiring_days' => 30,
+
+    // The membership tree: any card can have sub-members, who can have their own, down to `max_depth` levels
+    // under the primary member. `child_types` = which card types may be added under a card of each type.
+    // Members add, edit and move sub-members inside their own branch only (`/me/card`); staff with
+    // `create,cards` / `update,cards` do it anywhere in their community, and only staff make a sub-member primary.
+    'tree' => [
+        'max_depth' => 5,
+        'max_children' => 50,
+        'child_types' => [
+            'visitor' => ['visitor'],
+            'creator' => ['creator', 'visitor'],
+            'institution' => ['institution', 'creator', 'visitor'],
+        ],
+        'relationships' => ['spouse', 'child', 'parent', 'sibling', 'relative', 'employee', 'colleague', 'student', 'partner', 'other'],
+        'members_can_add' => true,
+        'members_can_transfer' => true,
+    ],
 ];

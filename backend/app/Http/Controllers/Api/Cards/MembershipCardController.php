@@ -9,10 +9,8 @@ use App\Http\Requests\Cards\MembershipReasonRequest;
 use App\Http\Requests\Cards\MembershipRenewRequest;
 use App\Models\MembershipCard;
 use App\Models\MembershipCardLog;
-use App\Models\Tenant;
-use App\Models\User;
-use App\Support\Audit;
 use App\Support\Community;
+use App\Support\MembershipTree;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -52,8 +50,20 @@ class MembershipCardController extends Controller
                 'expiringSoon' => $of()->where('status', 'active')->whereBetween('expires_at', [$now, $soon])->count(),
                 'visits30' => $uses('visit'),
                 'interactions30' => $uses('interaction'),
+                'primary' => $of()->whereNull('parent_id')->count(),
+                'sub' => $of()->whereNotNull('parent_id')->count(),
             ];
         }
+
+        // The membership tree across the three types: all members, primary members, sub-members, the main
+        // memberships that have sub-members and the deepest level reached.
+        $stats['tree'] = [
+            'total' => (clone $cards)->count(),
+            'primary' => (clone $cards)->whereNull('parent_id')->count(),
+            'sub' => (clone $cards)->whereNotNull('parent_id')->count(),
+            'withSubMembers' => (clone $cards)->whereNotNull('parent_id')->distinct()->count('root_id'),
+            'deepest' => (int) (clone $cards)->max('depth'),
+        ];
 
         return $this->item($stats);
     }
@@ -72,6 +82,12 @@ class MembershipCardController extends Controller
             });
         }
 
+        match ($request->query('level')) {
+            'primary' => $query->whereNull('parent_id'),
+            'sub' => $query->whereNotNull('parent_id'),
+            default => null,
+        };
+
         if (in_array($type = $request->query('type'), MembershipCard::TYPES, true)) {
             $query->where('type', $type);
         }
@@ -89,14 +105,14 @@ class MembershipCardController extends Controller
         }
 
         return $this->paginated(
-            $query->with(['user:id,cuid', 'tenant:id,cuid'])->orderByDesc('created_at')->orderByDesc('id')->paginate($this->perPage($request)),
+            $query->with(['user:id,cuid', 'tenant:id,cuid', 'parent'])->orderByDesc('created_at')->orderByDesc('id')->paginate($this->perPage($request)),
             fn (MembershipCard $card) => $card->toAdminArray()
         );
     }
 
     public function show(MembershipCard $membership)
     {
-        return $this->item($membership->load(['user:id,cuid', 'tenant:id,cuid'])->toAdminArray());
+        return $this->item($membership->load(['user:id,cuid', 'tenant:id,cuid', 'parent'])->toAdminArray());
     }
 
     public function logs(Request $request, MembershipCard $membership)
@@ -109,50 +125,12 @@ class MembershipCardController extends Controller
 
     public function store(MembershipIssueRequest $request)
     {
-        $type = $request->input('type');
-        $community = Community::current($request);
-
-        $user = $request->filled('userId') ? User::where('cuid', $request->input('userId'))->first() : null;
-        $tenant = $request->filled('tenantId') ? Tenant::where('cuid', $request->input('tenantId'))->first() : null;
-
-        // Whoever holds the card belongs to the community it is issued in.
-        if (($user && Community::isStaff($user)) || ($user && $user->community && $user->community !== $community)
-            || ($tenant && $tenant->community !== $community)) {
-            return $this->error('card_community_mismatch', 422);
+        $card = MembershipTree::issue($request);
+        if (is_string($card)) {
+            return $this->error($card, 422);
         }
 
-        // One live card of each type per account or organization (revoked ones do not count).
-        $taken = MembershipCard::where('type', $type)->where('status', '!=', 'revoked')
-            ->where(fn (Builder $q) => $q
-                ->when($user, fn ($q) => $q->orWhere('user_id', $user->id))
-                ->when($tenant, fn ($q) => $q->orWhere('tenant_id', $tenant->id)))
-            ->when(! $user && ! $tenant, fn ($q) => $q->whereRaw('1 = 0'))
-            ->exists();
-        if ($taken) {
-            return $this->error('card_already_issued', 422);
-        }
-
-        $days = (int) ($request->input('days') ?: config("membership.types.$type.validity_days"));
-
-        $card = MembershipCard::create([
-            'community' => $community,
-            'type' => $type,
-            'code' => MembershipCard::generateCode($type),
-            'user_id' => $user?->id,
-            'tenant_id' => $tenant?->id,
-            'holder_name_ar' => $request->input('holderNameAr') ?: ($tenant?->name_ar ?? $user?->name_ar),
-            'holder_name_en' => $request->input('holderNameEn') ?: ($tenant?->name_en ?? $user?->name_en),
-            'holder_email' => $request->input('holderEmail') ? strtolower(trim($request->input('holderEmail'))) : $user?->email,
-            'status' => 'active',
-            'issued_at' => now(),
-            'expires_at' => now()->addDays($days),
-            'issued_by' => $request->user()->id,
-        ]);
-
-        $card->record('issued', $request->user(), [], ['days' => $days]);
-        $this->audit($request, 'issued', $card);
-
-        return $this->item($card->fresh(['user:id,cuid', 'tenant:id,cuid'])->toAdminArray(), 201);
+        return $this->item($card->fresh(['user:id,cuid', 'tenant:id,cuid', 'parent'])->toAdminArray(), 201);
     }
 
     public function update(MembershipHolderRequest $request, MembershipCard $membership)
@@ -161,7 +139,7 @@ class MembershipCardController extends Controller
             'holder_name_ar' => $request->input('holderNameAr'),
             'holder_name_en' => $request->input('holderNameEn'),
             'holder_email' => $request->input('holderEmail') ? strtolower(trim($request->input('holderEmail'))) : null,
-        ]);
+        ] + ($membership->isPrimary() || ! $request->filled('relationship') ? [] : ['relationship' => $request->input('relationship')]));
         $this->audit($request, 'updated', $membership);
 
         return $this->item($membership->toAdminArray());
@@ -223,15 +201,8 @@ class MembershipCardController extends Controller
         return $this->item($card->toAdminArray());
     }
 
-    // Audit rows hold the code and the type, never the holder's name or email.
     private function audit(Request $request, string $verb, MembershipCard $card, array $extra = []): void
     {
-        Audit::log($request, [
-            'action' => "membership_card.$verb",
-            'actor' => $request->user(),
-            'entity_type' => 'membership_card',
-            'entity_id' => $card->cuid,
-            'metadata' => ['code' => $card->code, 'type' => $card->type, 'status' => $card->status] + $extra,
-        ]);
+        MembershipTree::audit($request, $verb, $card, $extra);
     }
 }

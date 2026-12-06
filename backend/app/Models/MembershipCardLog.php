@@ -12,7 +12,8 @@ class MembershipCardLog extends Model
     public const UPDATED_AT = null;
 
     // What happened to the card, and how it was used.
-    public const KINDS = ['issued', 'renewed', 'suspended', 'reactivated', 'revoked', 'scan', 'visit', 'interaction'];
+    // `member_added` is written on the card a sub-member was added under, `transferred` on a card moved in the tree.
+    public const KINDS = ['issued', 'renewed', 'suspended', 'reactivated', 'revoked', 'scan', 'visit', 'interaction', 'member_added', 'transferred'];
 
     public const USES = ['visit', 'interaction'];
 

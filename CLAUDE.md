@@ -69,6 +69,28 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   for one card). Members see their own cards at `/me/card` (`GET /api/me/cards`; an organization's admin also sees its
   institution card). Audit rows hold the code and type, never the holder's name or email. `community` follows the
   holder (`Community::current()` when issuing). Texts `membership.*`; seeded by `MembershipCardSeeder`.
+- **Membership tree (شجرة العضوية، 2026-12-06):** the cards form a multi-level tree. `membership_cards.parent_id` is the
+  card above (null = **primary member** العضو الأساسي), `root_id` the primary member's card that heads the **main
+  membership** العضوية الرئيسية (its own id for a primary member), `depth` 0 for primary, and `relationship`
+  (`config('membership.tree.relationships')`: spouse, child, parent, sibling, relative, employee, colleague, student,
+  partner, other) how a **sub-member** العضو الفرعي is related to the card above. The **membership ID** رقم العضوية is
+  the card's unique `code`; the **membership status** is the card's own status (a parent's status does not change its
+  sub-members, but no one can be added under a card that is not valid). Rules in `config/membership.php` → `tree`:
+  `max_depth` (5 levels under the primary), `max_children` per card, `child_types` (which types may go under each
+  type), `members_can_add`, `members_can_transfer`. Shared logic: `App\Support\MembershipTree` (issue, transfer with
+  the whole branch, tree nodes, CSV export, audit). Staff (`/admin/memberships/{id}`, tree card): `GET .../{id}/tree`
+  (the whole main membership) and `.../tree/export` (`read,cards`), `POST .../{id}/members` (`create,cards`),
+  `POST .../{id}/transfer` (`update,cards`; `parentId` null makes a primary member, staff only); the list filters
+  `?level=primary|sub` and `stats.tree` counts total, primary and sub-members. A **member** manages only the branch
+  under their own card on `/me/card`: `GET /api/me/cards/{id}/tree[/export]` (`read,profile`), `POST
+  /api/me/cards/{id}/members` (`create,profile`: name, email, type, relationship; no account pick or validity; an
+  email of a member account of the same community links the card to it, so that member sees it and adds their own),
+  `PUT /api/me/cards/{id}` and `POST /api/me/cards/{id}/transfer` (`update,profile`, inside the branch only); anything
+  outside the branch answers 404. History kinds `member_added` (on the parent) and `transferred`; audit
+  `membership_card.sub_added|transferred|tree_exported` without names. Export is CSV (UTF-8 BOM) with headings from
+  `membership.tree.export.*` in the tree's community. UI: `src/views/admin/memberships/MembershipTree.js`
+  (+ `MemberDialog`, `TransferDialog`), texts `membership.tree.*`, errors `errors.tree_*`,
+  `errors.card_parent_inactive`, `errors.invalid_relationship`, `errors.invalid_tree_parent`.
 - **Library and stories (2026-11-17):** the **library** (المكتبة, under Articles) is `library_items`: books, research,
   guides and reports, one community each, with a cover, a PDF/EPUB file (`POST .../library/{id}/cover|file`, multipart)
   and/or an external link, and an optional magazine section. Dashboard: Content → Library (`/admin/content/library`,

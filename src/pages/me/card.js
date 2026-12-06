@@ -1,5 +1,6 @@
 // A member's own membership cards (`GET /api/me/cards`): each card with its QR code, what it allows and where it was
-// used. A card is issued, suspended and renewed by the platform team; the holder only sees it here.
+// used. A card is issued, suspended and renewed by the platform team. Under each card the holder manages their own
+// branch of the membership tree: they add sub-members (who can add their own), edit and move them, and export it.
 
 // ** React Imports
 import { useEffect, useState } from 'react'
@@ -18,6 +19,7 @@ import { useTranslation } from 'react-i18next'
 // ** Components
 import SiteShell from 'src/views/site/SiteShell'
 import MembershipCardVisual from 'src/views/admin/memberships/MembershipCardVisual'
+import MembershipTree from 'src/views/admin/memberships/MembershipTree'
 import { formatDateTime } from 'src/views/admin/memberships/helpers'
 
 const MyCardPage = () => {
@@ -46,12 +48,23 @@ const MyCardPage = () => {
         {(cards || []).map(card => (
           <Box key={card.id} sx={{ mb: 10 }}>
             <MembershipCardVisual card={card} />
+            {card.level === 'sub' ? (
+              <Typography variant='body2' sx={{ color: 'text.secondary', mt: 3 }}>
+                {t('membership.tree.mine.subOf')}
+                {card.relationship ? ` (${t(`membership.tree.relationship.${card.relationship}`)})` : ''}
+              </Typography>
+            ) : null}
             <Typography sx={{ fontWeight: 700, mt: 5, mb: 2 }}>{t('membership.capabilities')}</Typography>
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
               {card.capabilities.map(capability => (
                 <Chip key={capability} label={t(`membership.capability.${capability}`)} />
               ))}
             </Box>
+            <Typography sx={{ fontWeight: 700, mt: 5, mb: 1 }}>{t('membership.tree.mine.title')}</Typography>
+            <Typography variant='body2' sx={{ color: 'text.secondary', mb: 3 }}>
+              {t('membership.tree.mine.help')}
+            </Typography>
+            <MembershipTree api='/api/me/cards' cardId={card.id} />
             <Typography sx={{ fontWeight: 700, mt: 5, mb: 2 }}>{t('membership.history')}</Typography>
             {card.history.length === 0 ? (
               <Typography sx={{ color: 'text.secondary' }}>{t('membership.noHistory')}</Typography>

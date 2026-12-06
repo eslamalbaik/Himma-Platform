@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 // A membership card: visitor, creator or institution. What the holder may do comes from the card's type
 // (config/membership.php), never from the account's role. The code is unique; suspending, renewing and
 // revoking a card are logged in `membership_card_logs` together with every use of it.
+// Cards form a tree (شجرة العضوية): a primary member (`parent_id` null) heads a main membership (`root_id` = its own
+// id) and any card can have sub-members under it, at any depth up to `membership.tree.max_depth`.
 class MembershipCard extends Model
 {
     use HasCuid;
@@ -26,7 +28,7 @@ class MembershipCard extends Model
     private const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
     protected $fillable = [
-        'community', 'type', 'code', 'user_id', 'tenant_id', 'holder_name_ar', 'holder_name_en', 'holder_email',
+        'community', 'type', 'code', 'user_id', 'tenant_id', 'parent_id', 'root_id', 'depth', 'relationship', 'holder_name_ar', 'holder_name_en', 'holder_email',
         'status', 'issued_at', 'expires_at', 'last_renewed_at', 'renewals_count', 'suspended_reason', 'suspended_at',
         'visits_count', 'interactions_count', 'last_used_at', 'issued_by',
     ];
@@ -42,7 +44,69 @@ class MembershipCard extends Model
             'renewals_count' => 'integer',
             'visits_count' => 'integer',
             'interactions_count' => 'integer',
+            'depth' => 'integer',
         ];
+    }
+
+    // A primary member heads its own main membership.
+    protected static function booted(): void
+    {
+        static::created(function (MembershipCard $card) {
+            if (! $card->root_id) {
+                $card->forceFill(['root_id' => $card->id])->saveQuietly();
+            }
+        });
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function root(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'root_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
+    public function isPrimary(): bool
+    {
+        return $this->parent_id === null;
+    }
+
+    // The ids of every card under this one, at any depth (not the card itself).
+    public function descendantIds(): array
+    {
+        $ids = [];
+        $level = [$this->id];
+        while ($level) {
+            $level = self::whereIn('parent_id', $level)->pluck('id')->all();
+            $ids = array_merge($ids, $level);
+        }
+
+        return $ids;
+    }
+
+    // Is $card this card or somewhere under it?
+    public function contains(MembershipCard $card): bool
+    {
+        for ($node = $card, $steps = 0; $node && $steps <= 100; $node = $node->parent, $steps++) {
+            if ($node->id === $this->id) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Which card types may be added under this card.
+    public function childTypes(): array
+    {
+        return config("membership.tree.child_types.{$this->type}", []);
     }
 
     public function user(): BelongsTo
@@ -164,9 +228,24 @@ class MembershipCard extends Model
         ];
     }
 
+    // The card's place in the tree. `parent` needs the parent loaded (or loads it).
+    public function toTreeArray(): array
+    {
+        return [
+            'parentId' => $this->parent?->cuid,
+            'parent' => $this->parent ? [
+                'id' => $this->parent->cuid, 'code' => $this->parent->code,
+                'nameAr' => $this->parent->holder_name_ar, 'nameEn' => $this->parent->holder_name_en,
+            ] : null,
+            'level' => $this->isPrimary() ? 'primary' : 'sub',
+            'depth' => $this->depth,
+            'relationship' => $this->relationship,
+        ];
+    }
+
     public function toAdminArray(): array
     {
-        return $this->toHolderViewArray() + [
+        return $this->toHolderViewArray() + $this->toTreeArray() + [
             'community' => $this->community,
             'userId' => $this->user?->cuid,
             'tenantId' => $this->tenant?->cuid,

@@ -38,6 +38,7 @@ import DataTable from 'src/views/admin/billing/DataTable'
 import { formatDate, localName, pickLang } from 'src/views/admin/billing/format'
 import { formLanguage, inLanguage } from 'src/configs/community'
 import MembershipCardVisual from 'src/views/admin/memberships/MembershipCardVisual'
+import MembershipTree from 'src/views/admin/memberships/MembershipTree'
 import ReasonDialog from 'src/views/admin/memberships/ReasonDialog'
 import { formatDateTime, memberUrl } from 'src/views/admin/memberships/helpers'
 
@@ -269,7 +270,25 @@ const MembershipPage = () => {
               <span dir='ltr'>{card.holder.email || '-'}</span>
             </Line>
             <Line label={t('membership.field.type')}>{t(`membership.types.${card.type}`)}</Line>
-            <Line label={t('membership.field.code')}>
+            <Line label={t('membership.tree.field.level')}>
+              {t(`membership.tree.level.${card.level}`)}
+              {card.parent ? (
+                <>
+                  {' · '}
+                  {t('membership.tree.under')}{' '}
+                  <Link href={`/admin/memberships/${card.parent.id}/`}>{localName(card.parent, 'name', lang)}</Link>{' '}
+                  <Box component='span' dir='ltr' sx={{ fontFamily: 'monospace' }}>
+                    ({card.parent.code})
+                  </Box>
+                </>
+              ) : null}
+            </Line>
+            {card.relationship ? (
+              <Line label={t('membership.tree.field.relationship')}>
+                {t(`membership.tree.relationship.${card.relationship}`)}
+              </Line>
+            ) : null}
+            <Line label={t('membership.tree.field.membershipId')}>
               <Box component='span' dir='ltr' sx={{ fontFamily: 'monospace' }}>
                 {card.code}
               </Box>{' '}
@@ -303,6 +322,28 @@ const MembershipPage = () => {
                 ))}
               </Box>
             </Line>
+          </CardContent>
+        </Card>
+      </Grid>
+      <Grid item xs={12}>
+        <Card>
+          <CardHeader title={t('membership.tree.title')} subheader={t('membership.tree.help')} />
+          <CardContent>
+            <MembershipTree
+              key={card.id}
+              api='/api/admin/memberships'
+              cardId={card.id}
+              staff={{
+                add: ability?.can('create', 'cards'),
+                edit: canUpdate,
+                transfer: canUpdate,
+                open: true
+              }}
+              onChanged={() => {
+                load()
+                setReloadKey(key => key + 1)
+              }}
+            />
           </CardContent>
         </Card>
       </Grid>

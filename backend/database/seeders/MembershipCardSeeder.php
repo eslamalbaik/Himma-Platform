@@ -9,8 +9,9 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 // Local test membership cards in both communities: visitors (some suspended or expired), a creator card for the first
-// members and an institution card for the first organizations, with a few visits. Safe to rerun: a card is matched by
-// its holder (account, organization or email) and type.
+// members and an institution card for the first organizations, with a few visits, and a membership tree three levels
+// deep under the first creator card. Safe to rerun: a card is matched by its holder (account, organization or email)
+// and type.
 class MembershipCardSeeder extends Seeder
 {
     public function run(): void
@@ -21,6 +22,7 @@ class MembershipCardSeeder extends Seeder
             $this->visitors($community, $staff);
             $this->creators($community, $staff);
             $this->institutions($community, $staff);
+            $this->tree($community, $staff);
             $this->visits($community);
         }
     }
@@ -61,6 +63,29 @@ class MembershipCardSeeder extends Seeder
                 'holder_name_ar' => $tenant->name_ar, 'holder_name_en' => $tenant->name_en,
             ], $staff);
         });
+    }
+
+    // A family under the first creator: a spouse and a child, and the child's own sub-member.
+    private function tree(string $community, ?User $staff): void
+    {
+        $top = MembershipCard::where('community', $community)->where('type', 'creator')->whereNull('parent_id')->orderBy('id')->first();
+        if (! $top) {
+            return;
+        }
+
+        $names = $community === 'ar'
+            ? [['نورة', 'Noura', 'spouse'], ['يوسف', 'Yousef', 'child'], ['سلمى', 'Salma', 'child']]
+            : [['Emma', 'Emma', 'spouse'], ['Adam', 'Adam', 'child'], ['Lily', 'Lily', 'child']];
+
+        $cards = [];
+        foreach ($names as $i => [$ar, $en, $relationship]) {
+            $parent = $i === 2 ? $cards[1] : $top;
+            $card = $this->issue($community, 'visitor', ['holder_email' => 'family'.($i + 1)."-{$community}@himma.local"], [
+                'holder_name_ar' => $ar, 'holder_name_en' => $en, 'parent_id' => $parent->id, 'root_id' => $parent->root_id,
+                'depth' => $parent->depth + 1, 'relationship' => $relationship,
+            ], $staff);
+            $cards[] = $card;
+        }
     }
 
     private function issue(string $community, string $type, array $holder, array $attributes, ?User $staff): MembershipCard

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\BusinessStatsController;
 use App\Http\Controllers\Api\Cards\CardRequestController;
 use App\Http\Controllers\Api\Cards\MembershipCardController;
 use App\Http\Controllers\Api\Cards\MembershipCheckInController;
+use App\Http\Controllers\Api\Cards\MembershipTreeController;
 use App\Http\Controllers\Api\Cards\MyMembershipController;
 use App\Http\Controllers\Api\Cards\PublicCardController;
 use App\Http\Controllers\Api\Cards\PublicMembershipController;
@@ -114,6 +115,8 @@ Route::prefix('me')->middleware(['auth.api', 'not_maintenance'])->group(function
     Route::get('profile', [ProfileController::class, 'show'])->middleware('ability:read,profile');
     Route::get('following', [FollowController::class, 'index'])->middleware('ability:read,profile');
     Route::get('cards', [MyMembershipController::class, 'index'])->middleware('ability:read,profile');
+    Route::get('cards/{cuid}/tree', [MyMembershipController::class, 'tree'])->middleware('ability:read,profile');
+    Route::get('cards/{cuid}/tree/export', [MyMembershipController::class, 'export'])->middleware(['ability:read,profile', 'throttle:20,1']);
     Route::get('verification', [VerificationController::class, 'mine'])->middleware('ability:read,profile');
 
     Route::get('organization', [OrganizationController::class, 'show'])->middleware('ability:manage,team');
@@ -131,6 +134,11 @@ Route::prefix('me')->middleware(['auth.api', 'not_maintenance'])->group(function
         Route::post('follows', [FollowController::class, 'store'])->middleware(['ability:create,profile', 'throttle:60,1']);
         Route::delete('follows/{type}/{key}', [FollowController::class, 'destroy'])->middleware('ability:create,profile');
         Route::post('verification', [VerificationController::class, 'store'])->middleware(['ability:create,profile', 'throttle:10,60']);
+
+        // The member's own branch of the membership tree.
+        Route::post('cards/{cuid}/members', [MyMembershipController::class, 'store'])->middleware(['ability:create,profile', 'throttle:30,60']);
+        Route::put('cards/{cuid}', [MyMembershipController::class, 'update'])->middleware('ability:update,profile');
+        Route::post('cards/{cuid}/transfer', [MyMembershipController::class, 'transfer'])->middleware('ability:update,profile');
 
         Route::put('organization', [OrganizationController::class, 'update'])->middleware('ability:manage,team');
         Route::post('organization/members', [MemberController::class, 'store'])->middleware(['ability:manage,team', 'throttle:30,60']);
@@ -375,6 +383,8 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
         Route::get('/', [MembershipCardController::class, 'index'])->middleware('ability:read,cards');
         Route::get('{membership}', [MembershipCardController::class, 'show'])->middleware('ability:read,cards');
         Route::get('{membership}/logs', [MembershipCardController::class, 'logs'])->middleware('ability:read,cards');
+        Route::get('{membership}/tree', [MembershipTreeController::class, 'show'])->middleware('ability:read,cards');
+        Route::get('{membership}/tree/export', [MembershipTreeController::class, 'export'])->middleware(['ability:read,cards', 'throttle:20,1']);
 
         Route::middleware('same_origin')->group(function () {
             Route::post('/', [MembershipCardController::class, 'store'])->middleware('ability:create,cards');
@@ -384,6 +394,8 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::post('{membership}/reactivate', [MembershipCardController::class, 'reactivate'])->middleware('ability:update,cards');
             Route::post('{membership}/renew', [MembershipCardController::class, 'renew'])->middleware('ability:update,cards');
             Route::post('{membership}/revoke', [MembershipCardController::class, 'revoke'])->middleware('ability:update,cards');
+            Route::post('{membership}/members', [MembershipTreeController::class, 'store'])->middleware('ability:create,cards');
+            Route::post('{membership}/transfer', [MembershipTreeController::class, 'transfer'])->middleware('ability:update,cards');
         });
     });
 
