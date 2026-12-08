@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDate, localName, pickLang } from 'src/views/admin/billing/format'
 import { ArticleStatusChip, ComplianceChip, complianceValueColors } from './chips'
 import { COMPLIANCE_ITEMS } from './ComplianceDialog'
+import SourcesList from 'src/views/site/sources/SourcesList'
 
 const Row = ({ label, children }) => (
   <Box sx={{ display: 'flex', gap: 2, py: 1, flexWrap: 'wrap' }}>
@@ -106,6 +107,7 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
             </Row>
             <Row label={t('admin.content.field.source')}>{article.source || t('admin.content.none')}</Row>
             <Row label={t('admin.content.field.rightsNote')}>{article.rightsNote || t('admin.content.none')}</Row>
+            <SourcesList sources={article.sources} sx={{ mt: 4, pt: 4 }} />
             {article.publishedAt ? (
               <Row label={t('admin.content.details.publishedAt')}>{formatDate(article.publishedAt, lang)}</Row>
             ) : null}

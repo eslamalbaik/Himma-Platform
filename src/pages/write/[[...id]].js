@@ -29,6 +29,7 @@ import SiteShell from 'src/views/site/SiteShell'
 import SiteHeader, { pillSx } from 'src/views/site/SiteHeader'
 import StoryEditor from 'src/views/site/StoryEditor'
 import AiAssistantDialog from 'src/views/ai/AiAssistantDialog'
+import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
 
 // ** Hooks
 import { useAuth } from 'src/hooks/useAuth'
@@ -48,7 +49,8 @@ const emptyStory = lang => ({
   sectionId: '',
   audience: 'public',
   kind: 'article',
-  editorialBadge: ''
+  editorialBadge: '',
+  sources: []
 })
 
 const WritePage = () => {
@@ -96,7 +98,8 @@ const WritePage = () => {
           sectionId: s.sectionId || '',
           audience: s.audience || 'public',
           kind: s.kind || 'article',
-          editorialBadge: s.editorialBadge || ''
+          editorialBadge: s.editorialBadge || '',
+          sources: s.sources || []
         })
         setStatus(s.status)
         setReviewNote(s.reviewNote)
@@ -126,7 +129,12 @@ const WritePage = () => {
 
   // Creates the draft on first save, then updates it. Resolves to the story id.
   const save = async () => {
-    const payload = { ...story, sectionId: story.sectionId || null, editorialBadge: story.editorialBadge || null }
+    const payload = {
+      ...story,
+      sectionId: story.sectionId || null,
+      editorialBadge: story.editorialBadge || null,
+      sources: cleanSources(story.sources)
+    }
     // An audience the editors set (registered members, restricted) is not one a writer can choose: leave it as it is.
     if (!AUDIENCES.includes(payload.audience)) delete payload.audience
     if (id) {
@@ -154,7 +162,7 @@ const WritePage = () => {
       const storyId = await save()
       setDirty(false)
       if (submit) {
-        await axios.post(`/api/me/stories/${storyId}/submit`)
+        await axios.post(`/api/me/stories/${storyId}/submit`, {})
         toast.success(t('site.write.submitted'))
         router.push('/me/stories')
       } else {
@@ -396,6 +404,16 @@ const WritePage = () => {
                 {t('site.write.formatHint')}
               </Typography>
             ) : null}
+            <Box sx={{ mt: 10 }}>
+              <SourcesEditor
+                value={story.sources}
+                disabled={!editable}
+                onChange={sources => {
+                  setStory(prev => ({ ...prev, sources }))
+                  setDirty(true)
+                }}
+              />
+            </Box>
           </Box>
         )}
       </Box>

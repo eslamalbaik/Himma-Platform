@@ -32,6 +32,7 @@ import StoryListItem from 'src/views/site/StoryListItem'
 import { pillSx } from 'src/views/site/SiteHeader'
 import FollowButton from 'src/views/site/FollowButton'
 import VerifiedBadge from 'src/views/site/VerifiedBadge'
+import SourcesList from 'src/views/site/sources/SourcesList'
 
 // ** Utils
 import { formatDate, initialOf, readingMinutes, serifFont, storyDir, ink } from 'src/views/site/storyText'
@@ -316,6 +317,8 @@ const StoryPage = () => {
             </Box>
 
             <StoryBody body={story.body} language={story.language} />
+
+            <SourcesList sources={story.sources} />
 
             {story.tags?.length ? (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 12 }}>

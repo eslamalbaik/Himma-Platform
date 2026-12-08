@@ -26,6 +26,11 @@ class Article extends Model
     // (the kind of organization the content belongs to) or the access level (who may read it).
     public const EDITORIAL_BADGES = ['educational', 'cultural', 'technical', 'scientific', 'social', 'economic'];
 
+    // The kinds of source an article can cite (`sources`, owner's request 2026-12-08), and how many it may list.
+    public const SOURCE_KINDS = ['book', 'article', 'research', 'website', 'report', 'interview', 'other'];
+
+    public const MAX_SOURCES = 30;
+
     public const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn'];
 
     // The institutional classification (التصنيف المؤسسي): which kind of organization the content belongs to.
@@ -63,7 +68,7 @@ class Article extends Model
 
     protected $fillable = [
         'title', 'summary', 'cover_path', 'body', 'language', 'kind', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
-        'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'status',
+        'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'sources', 'status',
         'compliance_checks', 'compliance_result', 'compliance_checked_at', 'review_note', 'reviewed_by',
         'published_at', 'withdrawn_at', 'withdrawal_reason',
     ];
@@ -72,6 +77,7 @@ class Article extends Model
     {
         return [
             'audiences' => 'array',
+            'sources' => 'array',
             'is_sponsored' => 'boolean',
             'compliance_checks' => 'array',
             'compliance_checked_at' => 'datetime',
@@ -245,6 +251,7 @@ class Article extends Model
             'classification' => $this->classification,
             'accessLevel' => $this->access_level,
             'editorialBadge' => $this->editorial_badge,
+            'sources' => $this->sources ?? [],
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
             'wordCount' => count(preg_split('/\s+/u', trim(strip_tags((string) $this->body)), -1, PREG_SPLIT_NO_EMPTY)),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
@@ -263,6 +270,7 @@ class Article extends Model
             'sectionId' => $this->section?->cuid,
             'audience' => array_search($this->access_level, self::AUDIENCE_ACCESS, true) ?: $this->access_level,
             'editorialBadge' => $this->editorial_badge,
+            'sources' => $this->sources ?? [],
             'status' => $this->status,
             'reviewNote' => $this->review_note,
             'publishedAt' => optional($this->published_at)->toIso8601String(),
@@ -292,6 +300,7 @@ class Article extends Model
             'classification' => $this->classification,
             'accessLevel' => $this->access_level,
             'editorialBadge' => $this->editorial_badge,
+            'sources' => $this->sources ?? [],
             'audiences' => $this->audiences ?? [],
             'isSponsored' => $this->is_sponsored,
             'source' => $this->source,

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Site;
 
 use App\Http\Requests\ApiRequest;
+use App\Http\Requests\Concerns\ArticleSources;
 use App\Models\Article;
 use App\Models\MagazineSection;
 use App\Support\Community;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
 // Its language is the writer's language community.
 class StoryFormRequest extends ApiRequest
 {
+    use ArticleSources;
+
     protected function prepareForValidation(): void
     {
         $this->merge(['language' => Community::ofMember($this->user())]);
@@ -33,7 +36,7 @@ class StoryFormRequest extends ApiRequest
             'sectionId' => ['nullable', 'string', Rule::exists('magazine_sections', 'cuid')->where('is_active', true)],
             // Who may read it once published: everyone, the writer's followers, or their organization's members.
             'audience' => ['sometimes', Rule::in($this->user()->tenant_id ? self::AUDIENCES : ['public', 'followers'])],
-        ];
+        ] + $this->sourceRules();
     }
 
     protected function codes(): array
@@ -47,14 +50,14 @@ class StoryFormRequest extends ApiRequest
             'editorialBadge' => 'invalid_editorial_badge',
             'sectionId' => 'invalid_section',
             'audience' => 'invalid_audience',
-        ];
+        ] + $this->sourceCodes();
     }
 
     public function fields(): array
     {
         $audience = $this->input('audience');
 
-        return ($this->filled('audience') ? [
+        return $this->sourceFields() + ($this->filled('audience') ? [
             'access_level' => Article::AUDIENCE_ACCESS[$audience],
             'classification' => $audience === 'institutional' ? 'institutional' : 'public',
         ] : [])

@@ -21,6 +21,7 @@ import CustomTextField from 'src/@core/components/mui/text-field'
 import TenantPicker from 'src/views/admin/billing/TenantPicker'
 import { localName, pickLang } from 'src/views/admin/billing/format'
 import { currentCommunity } from 'src/configs/community'
+import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
 
 // Same lists as App\Models\Article.
 // The institutional classification: which kind of organization the content belongs to.
@@ -51,7 +52,8 @@ const emptyArticle = {
   tagIds: [],
   isSponsored: false,
   source: '',
-  rightsNote: ''
+  rightsNote: '',
+  sources: []
 }
 
 const toForm = article => ({
@@ -74,7 +76,8 @@ const toForm = article => ({
   tagIds: (article.tags || []).map(tag => tag.id),
   isSponsored: Boolean(article.isSponsored),
   source: article.source || '',
-  rightsNote: article.rightsNote || ''
+  rightsNote: article.rightsNote || '',
+  sources: article.sources || []
 })
 
 // Create or edit an article. `article` (with its body) is null when adding.
@@ -114,6 +117,7 @@ const ArticleFormDialog = ({
       sectionId: rest.sectionId || null,
       issueId: rest.issueId || null,
       editorialBadge: rest.editorialBadge || null,
+      sources: cleanSources(rest.sources),
       tenantId: needsTenant ? tenant?.id || null : null
     })
   }
@@ -349,6 +353,13 @@ const ArticleFormDialog = ({
             </Grid>
             <Grid item xs={12} md={6}>
               {text('rightsNote')}
+            </Grid>
+            <Grid item xs={12}>
+              <Controller
+                name='sources'
+                control={control}
+                render={({ field }) => <SourcesEditor value={field.value} onChange={field.onChange} />}
+              />
             </Grid>
             <Grid item xs={12}>
               <Controller

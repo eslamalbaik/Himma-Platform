@@ -69,6 +69,36 @@ class ArticlesTest extends TestCase
         $this->postJson($url, $this->payload(['authorName' => '']))->assertJsonPath('error.code', 'invalid_author');
     }
 
+    // The sources and quotations an article was written from, shown under it on the public site.
+    public function test_an_article_keeps_its_sources_and_shows_them_to_readers(): void
+    {
+        $this->signIn('platform_editor');
+        $url = '/api/admin/content/articles';
+        $sources = [
+            ['kind' => 'book', 'title' => ' التعلم العميق ', 'author' => 'مايكل فولان', 'url' => '', 'quote' => 'التعلم يبدأ بسؤال.'],
+            ['kind' => 'website', 'title' => 'UNESCO', 'url' => 'https://www.unesco.org'],
+        ];
+
+        $id = $this->postJson($url, $this->payload(['sources' => $sources]))->assertCreated()
+            ->assertJsonPath('data.sources.0.title', 'التعلم العميق')
+            ->assertJsonPath('data.sources.0.url', null)
+            ->assertJsonPath('data.sources.1.author', null)
+            ->json('data.id');
+
+        Article::where('cuid', $id)->update(['status' => 'published', 'published_at' => now()]);
+        $this->getJson("/api/public/articles/$id")->assertOk()
+            ->assertJsonCount(2, 'data.sources')->assertJsonPath('data.sources.0.quote', 'التعلم يبدأ بسؤال.');
+
+        $this->postJson($url, $this->payload(['sources' => [['kind' => 'book', 'title' => '']]]))
+            ->assertStatus(422)->assertJsonPath('error.code', 'invalid_source_title');
+        $this->postJson($url, $this->payload(['sources' => [['kind' => 'book', 'title' => 'x', 'url' => 'javascript:alert(1)']]]))
+            ->assertJsonPath('error.code', 'invalid_source_url');
+        $this->postJson($url, $this->payload(['sources' => [['kind' => 'poem', 'title' => 'x']]]))
+            ->assertJsonPath('error.code', 'invalid_sources');
+        $this->postJson($url, $this->payload(['sources' => array_fill(0, Article::MAX_SOURCES + 1, ['kind' => 'book', 'title' => 'x'])]))
+            ->assertJsonPath('error.code', 'invalid_sources');
+    }
+
     // CLS-03: institutional and government content belongs to a named client.
     public function test_institutional_content_needs_a_client(): void
     {

@@ -48,6 +48,21 @@ class StoriesTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'article.submitted', 'actor_id' => $member->id, 'entity_id' => $id]);
     }
 
+    public function test_a_writer_lists_the_sources_of_a_story(): void
+    {
+        $this->signIn('member');
+        $sources = [['kind' => 'research', 'title' => 'أثر القراءة', 'url' => 'https://example.org/r']];
+
+        $id = $this->postJson('/api/me/stories', $this->payload(['sources' => $sources]))->assertCreated()
+            ->assertJsonPath('data.sources.0.title', 'أثر القراءة')->json('data.id');
+
+        // Left out, the sources stay; an empty list clears them.
+        $this->putJson("/api/me/stories/$id", $this->payload())->assertOk()->assertJsonCount(1, 'data.sources');
+        $this->putJson("/api/me/stories/$id", $this->payload(['sources' => []]))->assertOk()->assertJsonCount(0, 'data.sources');
+        $this->postJson('/api/me/stories', $this->payload(['sources' => [['kind' => 'book']]]))
+            ->assertStatus(422)->assertJsonPath('error.code', 'invalid_source_title');
+    }
+
     public function test_cannot_publish_or_choose_who_reads_it(): void
     {
         $this->signIn('member');
