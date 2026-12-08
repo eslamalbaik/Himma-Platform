@@ -1,4 +1,4 @@
-# Hinnah (هنّة) — working rules for this repository
+# Hinnah (هينه) — working rules for this repository
 
 ## Every change is bilingual: Arabic and English (قرار المالك)
 Hinnah ships in two languages. Any code you add or change must work in both:
@@ -14,8 +14,10 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   `errors.<code>`. Every new code goes into both locale files.
 - **Data that users write has both languages where it names something shared**: e.g. `nameAr`/`nameEn` on
   users, tenants, plans, sections, tags. Articles themselves carry a `language` field instead.
-- The platform name is **هنّة / Hinnah** only (renamed from همّة / Himma on 2026-10-12). Internal identifiers that still say
-  `himma` (`himma_test`, `himma_session`, `@himma.local`, `icons-himma`) are not shown to users and stay as they are.
+- The platform name is **هينه / Hinnah** only (Arabic spelling هينه since 2026-12-08, before that هنّة; renamed from
+  همّة / Himma on 2026-10-12). The logo is `public/images/logos/hinnah-logo.png` (also `hinnah-mark.png`). Internal
+  identifiers that still say `himma` or `hinnah` (`himma_test`, `himma_session`, `@himma.local`, `icons-himma`,
+  `hinnah-logo.png`) are not shown to users and stay as they are.
 
 ## Architecture
 - **Frontend:** Next.js 15 (pages router) + MUI (Vuexy template). `next.config.js` proxies `/api/*` to the
@@ -28,6 +30,10 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   which ends that account's other sessions (`EnsureApiUser`).
 - **Every API route declares its guards in `routes/api.php`:** `auth.api` (signed in), `ability:<action>,<subject>`
   (permission), `same_origin` (on every write), `not_maintenance`. Hiding a button is not a permission check.
+  `same_origin` wants a JSON body, except a write with no body at all (an unfollow, a delete, a submit: the browser
+  sends no Content-Type), which passes only with this site's `Origin` (fixed 2026-12-08: such writes answered
+  `bad_origin`, «طلب غير صالح»). Feature tests that send no body must use `delete()`/`post()` with an `Origin`
+  header, since `deleteJson()` always sets a JSON type and hides this case.
 - **Permissions:** roles and rules live in `backend/config/roles.php` (checked by `App\Support\Ability`) and are
   mirrored in `src/configs/roles.js` for the UI (CASL, `src/configs/acl.js`). Change both together.
 - **Input checks:** a `FormRequest` extending `App\Http\Requests\ApiRequest`; `codes()` maps each field (or
@@ -113,6 +119,44 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   story `audience` (`public|followers|institutional`) maps to it through `Article::AUDIENCE_ACCESS`. The linked
   organization is `tenant_id`, the author or submitting body `author_name`, the review state `status`. Texts
   `admin.content.kind|badge|classification|accessLevel.*`, `magazine.tabs.*`.
+- **Owner's requests of 2026-12-08** (each in both languages and both communities):
+  - **Article sources and quotations** (المصادر والاقتباسات): `articles.sources` JSON, a list of `{kind, title, author,
+    url, quote}` (`Article::SOURCE_KINDS`, at most `Article::MAX_SOURCES` = 30), set in the dashboard's article form and the
+    member's editor `/write` (shared rules `App\Http\Requests\Concerns\ArticleSources`; left out, they stay). Shown under
+    the article (`src/views/site/sources/SourcesList.js`; editor `SourcesEditor.js`). This is not the older single
+    `source` field (where a republished piece comes from). Texts `sources.*`, errors `errors.invalid_source_*`.
+  - **Membership number in an organization** (رقم العضوية في الجهة): `users.member_number`, 1, 2, 3 … per `tenant_id`
+    (unique together), given by `User::saving` when someone joins an organization, dropped when they leave, shown as
+    four digits (`memberNumberLabel()`, `memberNumber` in the API): the organization's people tab, the member's own
+    `/me/profile` (not the public profile). Not the membership card's code (`HNV|HNC|HNI-…`).
+  - **Followers lists:** `GET /api/me/followers` (the member's own, on `/me/profile`) and
+    `GET /api/public/followers/{person|organization}/{key}` (the followers count on `/u/{handle}` and `/org/{slug}`
+    opens it: `FollowersButton`, `FollowersList`). Active member accounts only, newest first.
+  - **Magazine issues:** `issues.views` (every opening of `/api/public/issues/{n}`) and `issues.visitors` (once per
+    account, or per hash of address and browser in `issue_visits`; no raw IP kept), `issues.downloads`. **Comments** on
+    an issue: `comments.issue_id` (with `article_id` null), written by signed-in readers
+    (`POST /api/public/issues/{n}/comments`), moderated in the same queue (Content → Comments, `?on=issues`), listed
+    approved only (`GET .../comments`). **PDF**: staff with `update,magazine` upload it
+    (`POST|DELETE /api/admin/magazine/issues/{id}/pdf`) to the **private** `local` disk; signed-in readers download it
+    (`GET /api/public/issues/{n}/pdf`, `auth.api`), guests see a sign-in button. "Subscribed" here means a signed-in
+    account. UI `src/views/site/magazine/IssueExtras.js`, columns in `/admin/magazine/issues`. Texts `magazine.figures|
+    pdf|comments.*`, `admin.magazine.issues.*`.
+  - **Knowledge Repository – Articles** (مستودع المعرفة / المستودع المعرفي للمقالات) replaces the word "library" on the
+    site and in the menu; it stays at `/library` (`src/pages/library/index.js`, tabs `?tab=articles|saved|books`; the
+    books and references tab is the old library, `LibraryBooks.js`). `App\Http\Controllers\Api\Site\RepositoryController`:
+    `GET /api/public/repository` searches published articles (`Article::listedFor`) of the community, or `language=en|ar|
+    all` (both communities, the one place they mix); smart search splits `q` into up to six words, each required, ordered
+    by where it is found (title 5, summary and author 3, text 1); filters `sectionId` (the specialty, with counts in
+    `facets.sections`), `kind`, `badge`, `access=open|registered`, `author`, `from`/`to`, `hasSources`, `reliability=high`,
+    `saved`; `sort=relevance|newest|oldest|reliable`; 12 a page with numbered pages. **Saved articles** (المفضلة):
+    `article_bookmarks`, `POST|DELETE /api/public/repository/{id}/save` (signed in; audited `bookmark.saved|unsaved`).
+    **Reliability** is computed, never stored (`Article::reliability()` and the same rule in SQL
+    `reliabilityScoreSql()`): one point each for editorial review (`reviewed_by`), sources, a verified writer or
+    organization, and `compliance_result = compliant`; high ≥ 3, medium 2, basic below; shown on the list and the
+    article page (`ReliabilityChip`). **Knowledge assistant**: `POST /api/public/repository/ask` (signed in) picks the
+    eight best-matching articles and asks Gemini (`AiAssistant::KNOWLEDGE_TASK` = `knowledge`, outside the AI Center's
+    task list, on whenever AI is on, same daily limit, an `ai_usages` row and an `ai.used` audit row without the
+    question); the answer keeps only article ids it was given. Texts `repository.*`, `library.*`.
 - **AI Center (مركز الذكاء الاصطناعي، 2026-12-05):** REQUIREMENTS.md §8 and §11.2 on Google Gemini
   (`App\Ai\Gemini`: `generateContent` with a JSON schema; key `GEMINI_API_KEY` in `backend/.env` only, never in git
   or docs; `config('services.gemini')`). `App\Ai\AiAssistant` holds ten tasks, each one prompt and one schema, answered

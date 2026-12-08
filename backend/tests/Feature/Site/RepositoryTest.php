@@ -48,6 +48,17 @@ class RepositoryTest extends TestCase
         $this->getJson('/api/public/repository?q=الذكاء&access=registered')->assertJsonPath('meta.total', 1);
     }
 
+    // Words match with or without Arabic marks and with either form of alif, taa marbuta or yaa.
+    public function test_smart_search_ignores_arabic_marks_and_letter_forms(): void
+    {
+        $voweled = $this->published(['title' => 'التعلّم الذاتي في المدرسة']);
+        $this->published(['title' => 'الرياضة']);
+
+        $this->getJson('/api/public/repository?q=التعلم الذاتى')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $voweled->cuid);
+        $this->getJson('/api/public/repository?q=مدرسه')->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/public/repository?q="التعلم"؟')->assertJsonPath('meta.total', 1);
+    }
+
     public function test_reliability_is_shown_and_filters_the_list(): void
     {
         $editor = User::factory()->role('platform_editor')->create();

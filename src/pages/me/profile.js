@@ -130,7 +130,9 @@ const MyProfilePage = () => {
       .get('/api/me/profile')
       .then(({ data }) => {
         const p = data.data
-        setMemberNumber(p.memberNumber && p.organization ? { number: p.memberNumber, organization: p.organization } : null)
+        setMemberNumber(
+          p.memberNumber && p.organization ? { number: p.memberNumber, organization: p.organization } : null
+        )
         setForm({
           handle: p.handle,
           avatarUrl: p.avatarUrl,

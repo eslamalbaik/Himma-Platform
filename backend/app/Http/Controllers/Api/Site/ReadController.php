@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Article;
+use App\Models\ArticleBookmark;
 use App\Models\Follow;
 use App\Models\MagazineSection;
 use App\Support\Community;
@@ -67,7 +68,11 @@ class ReadController extends Controller
             return $this->gated($cuid);
         }
 
-        return $this->item($article->toReaderArray(true));
+        $viewer = $request->user();
+
+        return $this->item($article->toReaderArray(true) + [
+            'isSaved' => $viewer !== null && ArticleBookmark::where('user_id', $viewer->id)->where('article_id', $article->id)->exists(),
+        ]);
     }
 
     // Active sections with how many readable articles each has: the home page shows those with articles

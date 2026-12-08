@@ -33,6 +33,8 @@ import { pillSx } from 'src/views/site/SiteHeader'
 import FollowButton from 'src/views/site/FollowButton'
 import VerifiedBadge from 'src/views/site/VerifiedBadge'
 import SourcesList from 'src/views/site/sources/SourcesList'
+import ReliabilityChip from 'src/views/site/repository/ReliabilityChip'
+import SaveButton from 'src/views/site/repository/SaveButton'
 
 // ** Utils
 import { formatDate, initialOf, readingMinutes, serifFont, storyDir, ink } from 'src/views/site/storyText'
@@ -303,12 +305,22 @@ const StoryPage = () => {
             <Box
               sx={{
                 display: 'flex',
+                alignItems: 'center',
+                gap: 2,
                 justifyContent: 'flex-end',
                 py: 1,
                 borderTop: theme => `1px solid ${theme.palette.divider}`,
                 borderBottom: theme => `1px solid ${theme.palette.divider}`
               }}
             >
+              <Box sx={{ marginInlineEnd: 'auto' }}>
+                <ReliabilityChip reliability={story.reliability} />
+              </Box>
+              <SaveButton
+                articleId={story.id}
+                saved={story.isSaved}
+                onChange={isSaved => setStory(prev => ({ ...prev, isSaved }))}
+              />
               <Tooltip title={t('site.story.copyLink')}>
                 <IconButton onClick={copyLink} aria-label={t('site.story.copyLink')}>
                   <Icon icon='tabler:link' />

@@ -14,6 +14,7 @@ use App\Support\Audit;
 use App\Support\Community;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 // The knowledge repository of articles (المستودع المعرفي للمقالات, `/library`, owner's request 2026-12-08): the
 // published Arabic and English articles with smart search (every word, weighted by where it is found), advanced
@@ -136,9 +137,10 @@ class RepositoryController extends Controller
         $language === 'all' || $query->where('language', $language);
 
         foreach ($this->terms($request->query('q')) as $term) {
-            $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('summary', 'like', "%{$term}%")
-                ->orWhere('author_name', 'like', "%{$term}%")->orWhere('body', 'like', "%{$term}%")
-                ->orWhereHas('tags', fn ($t) => $t->where('name_ar', 'like', "%{$term}%")->orWhere('name_en', 'like', "%{$term}%")));
+            $pattern = $this->pattern($term);
+            $query->where(fn ($q) => $q->where('title', 'regexp', $pattern)->orWhere('summary', 'regexp', $pattern)
+                ->orWhere('author_name', 'regexp', $pattern)->orWhere('body', 'regexp', $pattern)
+                ->orWhereHas('tags', fn ($t) => $t->where('name_ar', 'regexp', $pattern)->orWhere('name_en', 'regexp', $pattern)));
         }
         if ($author = trim((string) $request->query('author', ''))) {
             $query->where('author_name', 'like', "%{$author}%");
@@ -190,12 +192,32 @@ class RepositoryController extends Controller
         ];
     }
 
-    // The words searched for: at most six, two letters or more, without LIKE wildcards.
+    // Arabic short vowels, shadda, sukun and the tatweel: written or not, a word matches either way.
+    private const MARKS = 'ًٌٍَُِّْٰـ';
+
+    // Letters readers write either way: the forms of alif, taa marbuta and haa, alif maqsura and yaa, hamza on waw.
+    private const LETTERS = [['ا', 'أ', 'إ', 'آ'], ['ه', 'ة'], ['ي', 'ى', 'ئ'], ['و', 'ؤ']];
+
+    // The words searched for: at most six, two letters or more, without their Arabic marks.
     private function terms(?string $q): array
     {
-        $words = preg_split('/\s+/u', trim(str_replace(['%', '_', '\\'], ' ', (string) $q)), -1, PREG_SPLIT_NO_EMPTY);
+        $text = preg_replace('/['.self::MARKS.']/u', '', (string) $q);
+        $words = preg_split('/[\s\p{P}\p{S}]+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
 
         return array_slice(array_values(array_unique(array_filter($words, fn ($w) => mb_strlen($w) >= 2))), 0, 6);
+    }
+
+    // A REGEXP that finds the word with or without Arabic marks and whichever form of the letters above is written,
+    // e.g. «التعلم» also finds «التعلّم», and «مدرسه» finds «مدرسة».
+    private function pattern(string $term): string
+    {
+        $pattern = '';
+        foreach (mb_str_split($term) as $char) {
+            $group = collect(self::LETTERS)->first(fn ($letters) => in_array($char, $letters, true));
+            $pattern .= ($group ? '['.implode('', $group).']' : preg_quote($char)).'['.self::MARKS.']*';
+        }
+
+        return $pattern;
     }
 
     // A word in the title counts 5, in the summary or the author 3, in the text 1.
@@ -204,9 +226,9 @@ class RepositoryController extends Controller
         $parts = [];
         $bindings = [];
         foreach ($terms as $term) {
-            $parts[] = '(case when title like ? then 5 else 0 end + case when summary like ? then 3 else 0 end'
-                .' + case when author_name like ? then 3 else 0 end + case when body like ? then 1 else 0 end)';
-            array_push($bindings, "%{$term}%", "%{$term}%", "%{$term}%", "%{$term}%");
+            $parts[] = '(case when title regexp ? then 5 else 0 end + case when summary regexp ? then 3 else 0 end'
+                .' + case when author_name regexp ? then 3 else 0 end + case when body regexp ? then 1 else 0 end)';
+            array_push($bindings, ...array_fill(0, 4, $this->pattern($term)));
         }
 
         return ['('.implode(' + ', $parts).')', $bindings];
@@ -220,9 +242,9 @@ class RepositoryController extends Controller
         return in_array($language, self::LANGUAGES, true) ? $language : Community::current($request);
     }
 
-    private function date(?string $value): ?\Illuminate\Support\Carbon
+    private function date(?string $value): ?Carbon
     {
-        return $value && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? \Illuminate\Support\Carbon::parse($value)->startOfDay() : null;
+        return $value && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? Carbon::parse($value)->startOfDay() : null;
     }
 
     // Like the AI Center's own audit rows: who and which run, never the question.
