@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\Site\BroadcastReadController;
 use App\Http\Controllers\Api\Site\LibraryReadController;
 use App\Http\Controllers\Api\Site\MagazineReadController;
 use App\Http\Controllers\Api\Site\ReadController;
+use App\Http\Controllers\Api\Site\RepositoryController;
 use App\Http\Controllers\Api\Site\StoryController;
 use App\Http\Controllers\Api\Site\StoryImageController;
 use App\Http\Controllers\Api\TenantController;
@@ -75,6 +76,12 @@ Route::prefix('public')->middleware('not_maintenance')->group(function () {
     Route::get('articles', [ReadController::class, 'articles'])->middleware('throttle:120,1');
     Route::get('articles/{cuid}', [ReadController::class, 'article'])->middleware('throttle:120,1');
     Route::get('sections', [ReadController::class, 'sections'])->middleware('throttle:120,1');
+    // The knowledge repository of articles (`/library`): search and filters for everyone; saving and the
+    // knowledge assistant for signed-in readers.
+    Route::get('repository', [RepositoryController::class, 'index'])->middleware('throttle:120,1');
+    Route::post('repository/ask', [RepositoryController::class, 'ask'])->middleware(['auth.api', 'same_origin', 'throttle:10,1']);
+    Route::post('repository/{cuid}/save', [RepositoryController::class, 'save'])->middleware(['auth.api', 'same_origin', 'throttle:60,1']);
+    Route::delete('repository/{cuid}/save', [RepositoryController::class, 'unsave'])->middleware(['auth.api', 'same_origin']);
     Route::get('library', [LibraryReadController::class, 'index'])->middleware('throttle:120,1');
     Route::get('library/{cuid}', [LibraryReadController::class, 'show'])->middleware('throttle:120,1');
     Route::get('broadcasts', [BroadcastReadController::class, 'index'])->middleware('throttle:120,1');

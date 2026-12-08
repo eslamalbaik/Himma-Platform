@@ -24,6 +24,10 @@ class AiAssistant
 
     public const TASKS = [...self::WRITER_TASKS, ...self::EDITOR_TASKS];
 
+    // The knowledge repository's assistant (`/library`): any signed-in reader asks a question, answered from the
+    // repository's published articles only (App\Http\Controllers\Api\Site\RepositoryController::ask).
+    public const KNOWLEDGE_TASK = 'knowledge';
+
     // Models the owner can pick in Settings → AI (checked against the key on 2026-12-05).
     public const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-pro-latest'];
 
@@ -95,7 +99,8 @@ class AiAssistant
         if (! $settings['enabled'] || ($input['source'] === 'member' && ! $settings['membersEnabled'])) {
             throw new AiException('ai_disabled', 403);
         }
-        if (! in_array($task, $settings['tasks'], true)) {
+        // The knowledge assistant of the repository is on whenever AI is (KNOWLEDGE_TASK is not in the task list).
+        if ($task !== self::KNOWLEDGE_TASK && ! in_array($task, $settings['tasks'], true)) {
             throw new AiException('ai_task_disabled', 403);
         }
         $limit = (int) $settings['dailyLimit'];
@@ -295,6 +300,18 @@ class AiAssistant
                     'articles' => ['type' => 'ARRAY', 'items' => self::object(['articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING']])],
                 ]),
             ],
+            'knowledge' => [
+                "A reader of the knowledge repository asks: \"{$input['title']}\"\n\n"
+                .'Answer in two to five short paragraphs using only these published articles (each starts with its id in '
+                .'square brackets, then its title and summary). If they do not answer the question, say so plainly and '
+                .'suggest what to search for instead. List the ids of the articles you used, and up to three follow-up '
+                ."questions.\n\n{$input['body']}",
+                self::object([
+                    'answer' => ['type' => 'STRING'],
+                    'articleIds' => self::strings('Ids of the articles used', 8),
+                    'followUps' => self::strings('Follow-up questions', 3),
+                ]),
+            ],
         };
     }
 
@@ -369,6 +386,14 @@ class AiAssistant
                     ->filter(fn ($a) => $ref($a['articleId'] ?? null))
                     ->map(fn ($a) => ['article' => $ref($a['articleId']), 'reason' => $a['reason'] ?? ''])
                     ->unique(fn ($a) => $a['article']['id'])->values()->all();
+                break;
+            case 'knowledge':
+                $byId = $input['candidates']->keyBy('cuid');
+                $data['answer'] = is_string($data['answer'] ?? null) ? trim($data['answer']) : '';
+                $data['articles'] = collect($list($data['articleIds'] ?? []))->filter(fn ($id) => $byId->has($id))->unique()
+                    ->map(fn ($id) => ['id' => $id, 'title' => $byId[$id]->title, 'language' => $byId[$id]->language])->values()->all();
+                $data['followUps'] = $list($data['followUps'] ?? []);
+                unset($data['articleIds']);
                 break;
         }
 

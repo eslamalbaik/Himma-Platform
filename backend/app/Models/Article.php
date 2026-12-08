@@ -225,6 +225,33 @@ class Article extends Model
         return Str::limit($text, $limit, '…');
     }
 
+    // How much readers can rely on a published article (knowledge repository, owner's request 2026-12-08): one
+    // point for each check it passes. high = 3 or more, medium = 2, basic = fewer. Computed, never stored.
+    public const RELIABILITY_CHECKS = ['reviewed', 'sources', 'verifiedAuthor', 'compliant'];
+
+    public function reliability(): array
+    {
+        $checks = [
+            'reviewed' => $this->reviewed_by !== null,
+            'sources' => count($this->sources ?? []) > 0,
+            'verifiedAuthor' => (bool) ($this->author?->verified_at || $this->tenant?->verified_at),
+            'compliant' => $this->compliance_result === 'compliant',
+        ];
+        $score = count(array_filter($checks));
+
+        return ['level' => $score >= 3 ? 'high' : ($score === 2 ? 'medium' : 'basic'), 'score' => $score, 'checks' => $checks];
+    }
+
+    // The same rule in SQL, for the repository's "reliable" filter and order: the number of checks passed.
+    public static function reliabilityScoreSql(): string
+    {
+        return '((articles.reviewed_by is not null)'
+            .' + (articles.sources is not null and json_length(articles.sources) > 0)'
+            .' + (exists(select 1 from users where users.id = articles.author_id and users.verified_at is not null)'
+            .' or exists(select 1 from tenants where tenants.id = articles.tenant_id and tenants.verified_at is not null))'
+            ." + (articles.compliance_result = 'compliant'))";
+    }
+
     // What the public site shows: no review, compliance or reporting details.
     public function toReaderArray(bool $withBody = false): array
     {
@@ -253,6 +280,7 @@ class Article extends Model
             'editorialBadge' => $this->editorial_badge,
             'sources' => $this->sources ?? [],
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
+            'reliability' => $this->reliability(),
             'wordCount' => count(preg_split('/\s+/u', trim(strip_tags((string) $this->body)), -1, PREG_SPLIT_NO_EMPTY)),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
         ] + ($withBody ? ['body' => $this->body] : []);
