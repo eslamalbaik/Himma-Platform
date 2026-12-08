@@ -96,7 +96,7 @@ class ContentSeeder extends Seeder
                 'language' => 'ar',
                 'section_id' => $section($sectionEn),
                 'issue_id' => $issueId,
-                'author_name' => 'فريق تحرير هنّة',
+                'author_name' => 'فريق تحرير هينه',
                 'classification' => 'public',
                 'audiences' => $audiences,
                 'source' => 'تحرير المجلة',

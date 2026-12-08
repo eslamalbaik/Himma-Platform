@@ -27,11 +27,22 @@ class EnsureSameOriginJson
             }
         }
 
+        // A write with no body (unfollow, delete, submit) has no Content-Type to check: the browser sends none.
+        // It is accepted only with this site's Origin, which a browser always sends on such a request.
+        if ($origin && $kind === 'json' && $this->hasNoBody($request)) {
+            return $next($request);
+        }
+
         $type = $kind === 'multipart' ? 'multipart/form-data' : 'application/json';
         if (! str_starts_with((string) $request->header('content-type'), $type)) {
             return response()->json(['error' => ['code' => 'bad_origin']], 403);
         }
 
         return $next($request);
+    }
+
+    private function hasNoBody(Request $request): bool
+    {
+        return $request->getContent() === '';
     }
 }

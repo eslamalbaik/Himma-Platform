@@ -40,7 +40,7 @@ class LandingSeeder extends Seeder
                 'name_en' => 'Free Plan', 'name_ar' => 'الباقة المجانية', 'price' => 0, 'yearly' => null, 'order' => 0,
                 'badge' => ['البداية السريعة', 'Quick start'], 'theme' => 'light', 'featured' => false,
                 'description' => [
-                    'ابدأ الكتابة والنشر على هنّة مجاناً، واقرأ المجلة وتابع الكتّاب.',
+                    'ابدأ الكتابة والنشر على هينه مجاناً، واقرأ المجلة وتابع الكتّاب.',
                     'Write and publish on Hinnah for free, read the magazine and follow writers.',
                 ],
                 'cta' => ['ابدأ مجاناً', 'Start for free', '/register'],

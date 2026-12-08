@@ -141,6 +141,21 @@ class CommunityTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'follow.unfollowed', 'actor_id' => $me->id]);
     }
 
+    // A browser sends an unfollow with no body and so no Content-Type: it must pass the same-origin guard.
+    public function test_unfollow_without_a_body_passes_from_this_site_only(): void
+    {
+        $author = User::factory()->role('member')->create();
+        $me = $this->signIn('member');
+        Follow::create(['follower_id' => $me->id, 'followable_type' => 'user', 'followable_id' => $author->id]);
+        $site = config('app.frontend_url');
+
+        $url = "/api/me/follows/person/{$author->handle}";
+
+        $this->delete($url, [], ['Origin' => 'https://evil.example'])->assertStatus(403)->assertJsonPath('error.code', 'bad_origin');
+        $this->delete($url)->assertStatus(403)->assertJsonPath('error.code', 'bad_origin');
+        $this->delete($url, [], ['Origin' => $site])->assertOk()->assertJsonPath('data.followersCount', 0);
+    }
+
     public function test_follow_checks_its_target(): void
     {
         $me = $this->signIn('member');

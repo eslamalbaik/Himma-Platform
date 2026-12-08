@@ -22,7 +22,7 @@ class SmartCardSeeder extends Seeder
             'bio_en' => "She has written novels and short stories for twenty years, with a love for tales of the sea and the desert.\nShe has taken part in the Sharjah and Abu Dhabi book fairs.",
             'color' => '#9A5B13',
             'email' => 'author@himma.local', 'phone' => '+971 50 000 0000',
-            'publisher_ar' => 'دار هنّة للنشر', 'publisher_en' => 'Hinnah Publishing',
+            'publisher_ar' => 'دار هينه للنشر', 'publisher_en' => 'Hinnah Publishing',
             'rights_ar' => 'جميع الحقوق محفوظة للمؤلفة والناشر.', 'rights_en' => 'All rights reserved by the author and the publisher.',
             'accepts_requests' => true, 'newsletter_enabled' => true,
             'links' => [
