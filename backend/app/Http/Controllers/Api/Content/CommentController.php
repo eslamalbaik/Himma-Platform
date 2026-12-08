@@ -14,13 +14,21 @@ class CommentController extends Controller
 {
     public function index(Request $request)
     {
-        $inCommunity = fn ($q) => $q->whereHas('article', fn ($a) => $a->where('language', Community::current($request)));
-        $query = $inCommunity(Comment::with('article'));
+        // Comments on articles and on magazine issues of the community.
+        $community = Community::current($request);
+        $inCommunity = fn ($q) => $q->where(fn ($w) => $w->whereHas('article', fn ($a) => $a->where('language', $community))
+            ->orWhereHas('issue', fn ($i) => $i->where('community', $community)));
+        $query = $inCommunity(Comment::with(['article', 'issue']));
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($q) => $q->where('body', 'like', "%{$search}%")
                 ->orWhere('author_name', 'like', "%{$search}%")
                 ->orWhereHas('article', fn ($a) => $a->where('title', 'like', "%{$search}%")));
+        }
+        if ($request->query('on') === 'issues') {
+            $query->whereNotNull('issue_id');
+        } elseif ($request->query('on') === 'articles') {
+            $query->whereNotNull('article_id');
         }
         if (in_array($status = $request->query('status'), Comment::STATUSES, true)) {
             $query->where('status', $status);
@@ -42,7 +50,7 @@ class CommentController extends Controller
         ]);
         $this->audit($request, $comment->status, $comment);
 
-        return $this->item($comment->fresh('article')->toPublicArray());
+        return $this->item($comment->fresh(['article', 'issue'])->toPublicArray());
     }
 
     public function destroy(Request $request, Comment $comment)
@@ -60,7 +68,7 @@ class CommentController extends Controller
             'actor' => $request->user(),
             'entity_type' => 'comment',
             'entity_id' => $comment->cuid,
-            'metadata' => ['articleId' => $comment->article?->cuid],
+            'metadata' => ['articleId' => $comment->article?->cuid, 'issueNumber' => $comment->issue?->number],
         ]);
     }
 }

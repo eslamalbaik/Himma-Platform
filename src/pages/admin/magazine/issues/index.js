@@ -165,6 +165,35 @@ const IssuesPage = () => {
       .finally(() => setSubmitting(false))
   }
 
+  // The issue's PDF, which signed-in readers download from the public issue page.
+  const [uploading, setUploading] = useState(null)
+
+  const uploadPdf = (issue, e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const body = new FormData()
+    body.append('file', file)
+    setUploading(issue.id)
+    axios
+      .post(`/api/admin/magazine/issues/${issue.id}/pdf`, body)
+      .then(() => {
+        setToast('admin.magazine.issues.pdfUploaded')
+        list.reload()
+      })
+      .catch(err => setToast(`errors.${err.response?.data?.error?.code || 'network_error'}`))
+      .finally(() => setUploading(null))
+  }
+
+  const removePdf = issue =>
+    axios
+      .delete(`/api/admin/magazine/issues/${issue.id}/pdf`)
+      .then(() => {
+        setToast('admin.magazine.issues.pdfRemoved')
+        list.reload()
+      })
+      .catch(err => setToast(`errors.${err.response?.data?.error?.code || 'network_error'}`))
+
   const columns = [
     {
       key: 'number',
@@ -182,6 +211,64 @@ const IssuesPage = () => {
       render: issue => (issue.themeAr || issue.themeEn ? localName(issue, 'theme', lang) : '-')
     },
     { key: 'articles', label: t('admin.magazine.issues.column.articles'), render: issue => issue.articlesCount ?? 0 },
+    {
+      key: 'readers',
+      label: t('admin.magazine.issues.column.readers'),
+      render: issue => (
+        <Typography variant='body2' sx={{ whiteSpace: 'nowrap' }}>
+          {t('admin.magazine.issues.readers', {
+            views: (issue.views ?? 0).toLocaleString(),
+            visitors: (issue.visitors ?? 0).toLocaleString()
+          })}
+          <Typography component='span' variant='caption' sx={{ display: 'block', color: 'text.secondary' }}>
+            {t('admin.magazine.issues.engagement', {
+              comments: (issue.commentsCount ?? 0).toLocaleString(),
+              downloads: (issue.downloads ?? 0).toLocaleString()
+            })}
+          </Typography>
+        </Typography>
+      )
+    },
+    {
+      key: 'pdf',
+      label: t('admin.magazine.issues.column.pdf'),
+      render: issue => (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {issue.pdfName ? (
+            <Typography variant='body2' noWrap sx={{ maxWidth: 160 }} title={issue.pdfName}>
+              {issue.pdfName}
+            </Typography>
+          ) : (
+            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+              -
+            </Typography>
+          )}
+          {can('update') ? (
+            <IconButton
+              size='small'
+              component='label'
+              disabled={uploading === issue.id}
+              aria-label={t('admin.magazine.issues.uploadPdf')}
+              title={t('admin.magazine.issues.uploadPdf')}
+            >
+              <Icon icon='tabler:upload' fontSize='1.25rem' />
+              <input hidden type='file' accept='application/pdf' onChange={e => uploadPdf(issue, e)} />
+            </IconButton>
+          ) : null}
+          {can('update') && issue.pdfName ? (
+            <IconButton
+              size='small'
+              color='error'
+              aria-label={t('admin.magazine.issues.removePdf')}
+              title={t('admin.magazine.issues.removePdf')}
+              onClick={() => removePdf(issue)}
+            >
+              <Icon icon='tabler:file-x' fontSize='1.25rem' />
+            </IconButton>
+          ) : null}
+        </Box>
+      )
+    },
     {
       key: 'status',
       label: t('admin.magazine.issues.column.status'),

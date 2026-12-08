@@ -119,6 +119,12 @@ const IssueCard = ({ issue, lang, t }) => {
       <Typography variant='body2' sx={{ color: 'text.secondary' }}>
         {formatDate(issue.publishedAt, lang)} · {t('magazine.count', { count: issue.articlesCount ?? 0 })}
       </Typography>
+      <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+        {t('magazine.figures.short', {
+          views: (issue.views ?? 0).toLocaleString(),
+          comments: (issue.commentsCount ?? 0).toLocaleString()
+        })}
+      </Typography>
     </Box>
   )
 }

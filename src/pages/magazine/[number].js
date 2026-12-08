@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import SiteShell from 'src/views/site/SiteShell'
 import FlipBook from 'src/views/site/magazine/FlipBook'
 import { buildPages } from 'src/views/site/magazine/IssuePages'
+import { IssueComments, IssueFigures } from 'src/views/site/magazine/IssueExtras'
 
 // ** Utils
 import { serifFont } from 'src/views/site/storyText'
@@ -87,6 +88,7 @@ const IssuePage = () => {
                 {theme || title}
               </Typography>
               {theme ? <Typography sx={{ color: 'text.secondary', mt: 1 }}>{title}</Typography> : null}
+              <IssueFigures issue={issue} />
             </Box>
             {issue.articles.length ? (
               <FlipBook pages={pages} rtl={lang !== 'en'} cursor={cursor} onCursor={setCursor} />
@@ -100,6 +102,7 @@ const IssuePage = () => {
                 {t('magazine.allIssues')}
               </Button>
             </Box>
+            <IssueComments number={issue.number} />
           </>
         ) : null}
         {state === 'loading' ? (

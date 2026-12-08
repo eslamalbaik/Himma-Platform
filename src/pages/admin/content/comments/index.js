@@ -95,7 +95,9 @@ const CommentsPage = () => {
       label: t('admin.content.comments.column.article'),
       render: comment => (
         <Typography variant='body2' dir='auto'>
-          {comment.articleTitle}
+          {comment.issueNumber
+            ? t('admin.content.comments.onIssue', { number: comment.issueNumber })
+            : comment.articleTitle}
         </Typography>
       )
     },

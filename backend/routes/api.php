@@ -80,6 +80,12 @@ Route::prefix('public')->middleware('not_maintenance')->group(function () {
     Route::get('broadcasts', [BroadcastReadController::class, 'index'])->middleware('throttle:120,1');
     Route::get('issues', [MagazineReadController::class, 'index'])->middleware('throttle:120,1');
     Route::get('issues/{number}', [MagazineReadController::class, 'show'])->whereNumber('number')->middleware('throttle:120,1');
+    Route::get('issues/{number}/comments', [MagazineReadController::class, 'comments'])->whereNumber('number')->middleware('throttle:120,1');
+    // Commenting and the PDF are for signed-in readers.
+    Route::post('issues/{number}/comments', [MagazineReadController::class, 'storeComment'])->whereNumber('number')
+        ->middleware(['auth.api', 'same_origin', 'throttle:10,1']);
+    Route::get('issues/{number}/pdf', [MagazineReadController::class, 'pdf'])->whereNumber('number')
+        ->middleware(['auth.api', 'throttle:30,1']);
 
     // Profiles of people (`/u/{handle}`) and organizations (`/org/{slug}`).
     Route::get('people/{handle}', [ProfileController::class, 'person'])->middleware('throttle:120,1');
@@ -419,6 +425,10 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::put('issues/{issue}', [IssueController::class, 'update'])->middleware('ability:update,magazine');
             Route::post('issues/{issue}/publish', [IssueController::class, 'publish'])->middleware('ability:update,magazine');
             Route::delete('issues/{issue}', [IssueController::class, 'destroy'])->middleware('ability:delete,magazine');
+            Route::delete('issues/{issue}/pdf', [IssueController::class, 'destroyPdf'])->middleware('ability:update,magazine');
         });
+        // The PDF upload is multipart, so it carries its own same-origin guard.
+        Route::post('issues/{issue}/pdf', [IssueController::class, 'uploadPdf'])
+            ->middleware(['same_origin:multipart', 'ability:update,magazine', 'throttle:20,1']);
     });
 });

@@ -4,16 +4,18 @@ namespace App\Http\Controllers\Api\Magazine;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Magazine\IssueFormRequest;
+use App\Http\Requests\Magazine\IssuePdfRequest;
 use App\Models\Issue;
 use App\Support\Audit;
 use App\Support\Community;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class IssueController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Community::scope(Issue::withCount('articles'), $request);
+        $query = Community::scope(Issue::withCount(['articles', 'comments']), $request);
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($q) => $q->where('title_ar', 'like', "%{$search}%")
@@ -65,6 +67,33 @@ class IssueController extends Controller
         return $this->item($issue->loadCount('articles')->toPublicArray());
     }
 
+    // The issue's PDF goes to the private disk: readers get it only through the signed-in download route.
+    public function uploadPdf(IssuePdfRequest $request, Issue $issue)
+    {
+        $file = $request->file('file');
+        $old = $issue->pdf_path;
+        $issue->forceFill([
+            'pdf_path' => $file->store('issues', 'local'),
+            'pdf_name' => mb_substr($file->getClientOriginalName(), 0, 250),
+            'pdf_size' => $file->getSize(),
+        ])->save();
+        $old && Storage::disk('local')->delete($old);
+        $this->audit($request, 'pdf_uploaded', $issue);
+
+        return $this->item($issue->loadCount(['articles', 'comments'])->toPublicArray());
+    }
+
+    public function destroyPdf(Request $request, Issue $issue)
+    {
+        if ($issue->pdf_path) {
+            Storage::disk('local')->delete($issue->pdf_path);
+            $issue->forceFill(['pdf_path' => null, 'pdf_name' => null, 'pdf_size' => null])->save();
+            $this->audit($request, 'pdf_removed', $issue);
+        }
+
+        return $this->item($issue->loadCount(['articles', 'comments'])->toPublicArray());
+    }
+
     // An issue that holds articles cannot be deleted; move the articles out first.
     public function destroy(Request $request, Issue $issue)
     {
@@ -72,6 +101,7 @@ class IssueController extends Controller
             return $this->error('issue_in_use', 409);
         }
 
+        $issue->pdf_path && Storage::disk('local')->delete($issue->pdf_path);
         $issue->delete();
         $this->audit($request, 'deleted', $issue);
 
