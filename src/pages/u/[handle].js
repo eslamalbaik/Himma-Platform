@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import SiteShell from 'src/views/site/SiteShell'
 import StoryList from 'src/views/site/StoryList'
 import FollowButton from 'src/views/site/FollowButton'
+import FollowersButton from 'src/views/site/FollowersButton'
 import VerifiedBadge from 'src/views/site/VerifiedBadge'
 import { pillSx } from 'src/views/site/SiteHeader'
 
@@ -145,9 +146,7 @@ const PersonPage = () => {
             ) : null}
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 6, mt: 5, color: 'text.secondary' }}>
-              <Typography variant='body2'>
-                <b>{profile.followersCount}</b> {t('community.followers')}
-              </Typography>
+              <FollowersButton type='person' id={profile.handle} count={profile.followersCount} />
               <Typography variant='body2'>
                 <b>{profile.followingCount}</b> {t('community.followingCount')}
               </Typography>

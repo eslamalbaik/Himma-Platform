@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import SiteShell from 'src/views/site/SiteShell'
 import PhotoUpload from 'src/views/site/PhotoUpload'
 import VerifiedBadge from 'src/views/site/VerifiedBadge'
+import FollowersList from 'src/views/site/FollowersList'
 import { pillSx } from 'src/views/site/SiteHeader'
 
 // ** Hooks
@@ -115,6 +116,7 @@ const MyProfilePage = () => {
   const [error, setError] = useState(null)
   const [verification, setVerification] = useState(null)
   const [following, setFollowing] = useState(null)
+  const [memberNumber, setMemberNumber] = useState(null)
 
   const loadVerification = useCallback(() => {
     axios
@@ -128,6 +130,7 @@ const MyProfilePage = () => {
       .get('/api/me/profile')
       .then(({ data }) => {
         const p = data.data
+        setMemberNumber(p.memberNumber && p.organization ? { number: p.memberNumber, organization: p.organization } : null)
         setForm({
           handle: p.handle,
           avatarUrl: p.avatarUrl,
@@ -206,6 +209,14 @@ const MyProfilePage = () => {
         ) : (
           <Box sx={{ display: 'grid', gap: 4 }}>
             {error ? <Alert severity='error'>{t(`errors.${error}`)}</Alert> : null}
+            {memberNumber ? (
+              <Alert severity='info' icon={false}>
+                {t('community.profile.memberNumber', {
+                  number: memberNumber.number,
+                  organization: lang === 'en' ? memberNumber.organization.nameEn : memberNumber.organization.nameAr
+                })}
+              </Alert>
+            ) : null}
             <PhotoUpload
               url={form.avatarUrl}
               endpoint='/api/me/profile/avatar'
@@ -301,6 +312,10 @@ const MyProfilePage = () => {
             </Button>
           </Box>
         ))}
+
+        <Divider sx={{ my: 8 }} />
+        <Typography sx={{ fontWeight: 700, fontSize: '1.3rem', mb: 2 }}>{t('community.followersTitle')}</Typography>
+        <FollowersList endpoint='/api/me/followers' />
       </Box>
     </SiteShell>
   )

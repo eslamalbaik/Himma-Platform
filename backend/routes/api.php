@@ -84,6 +84,7 @@ Route::prefix('public')->middleware('not_maintenance')->group(function () {
     // Profiles of people (`/u/{handle}`) and organizations (`/org/{slug}`).
     Route::get('people/{handle}', [ProfileController::class, 'person'])->middleware('throttle:120,1');
     Route::get('organizations/{slug}', [ProfileController::class, 'organization'])->middleware('throttle:120,1');
+    Route::get('followers/{type}/{key}', [FollowController::class, 'publicFollowers'])->whereIn('type', ['person', 'organization'])->middleware('throttle:120,1');
     Route::get('landing', [LandingController::class, 'publicShow'])->middleware('throttle:120,1');
     Route::post('join-requests', [TenantRequestController::class, 'store'])->middleware(['same_origin', 'throttle:5,60']);
 
@@ -114,6 +115,7 @@ Route::prefix('me/stories')->middleware(['auth.api', 'not_maintenance'])->group(
 Route::prefix('me')->middleware(['auth.api', 'not_maintenance'])->group(function () {
     Route::get('profile', [ProfileController::class, 'show'])->middleware('ability:read,profile');
     Route::get('following', [FollowController::class, 'index'])->middleware('ability:read,profile');
+    Route::get('followers', [FollowController::class, 'followers'])->middleware('ability:read,profile');
     Route::get('cards', [MyMembershipController::class, 'index'])->middleware('ability:read,profile');
     Route::get('cards/{cuid}/tree', [MyMembershipController::class, 'tree'])->middleware('ability:read,profile');
     Route::get('cards/{cuid}/tree/export', [MyMembershipController::class, 'export'])->middleware(['ability:read,profile', 'throttle:20,1']);

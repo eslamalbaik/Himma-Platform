@@ -84,6 +84,8 @@ class ProfileController extends Controller
         return $this->item($this->personArray($request->user(), $request->user()) + [
             'bioAr' => $request->user()->bio_ar,
             'bioEn' => $request->user()->bio_en,
+            // Shown to the member only, not on the public profile.
+            'memberNumber' => $request->user()->memberNumberLabel(),
         ]);
     }
 

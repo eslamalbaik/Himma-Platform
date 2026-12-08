@@ -41,7 +41,7 @@ class MemberController extends Controller
         ]);
 
         Invitations::send($member, $admin->tenant);
-        $this->audit($request, 'created', $member, ['role' => $member->role]);
+        $this->audit($request, 'created', $member, ['role' => $member->role, 'memberNumber' => $member->memberNumberLabel()]);
 
         return $this->item($this->array($member), 201);
     }
@@ -108,6 +108,7 @@ class MemberController extends Controller
     {
         return [
             'id' => $member->cuid,
+            'memberNumber' => $member->memberNumberLabel(),
             'handle' => $member->handle,
             'avatarUrl' => $member->avatarUrl(),
             'email' => $member->email,

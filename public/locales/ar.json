@@ -2408,5 +2408,10 @@
   "errors.invalid_sources": "قائمة المصادر غير صحيحة (الحد الأقصى ٣٠ مصدرًا).",
   "errors.invalid_source_title": "اكتب عنوان كل مصدر (حتى ٣٠٠ حرف).",
   "errors.invalid_source_url": "رابط المصدر يجب أن يبدأ بـ http:// أو https://.",
-  "errors.invalid_source_quote": "الاقتباس طويل جدًا (حتى ٢٠٠٠ حرف)."
+  "errors.invalid_source_quote": "الاقتباس طويل جدًا (حتى ٢٠٠٠ حرف).",
+  "community.followersTitle": "المتابِعون",
+  "community.followersEmpty": "لا يوجد متابِعون بعد.",
+  "community.followersMore": "عرض المزيد",
+  "community.team.memberNumber": "رقم العضوية {{number}}",
+  "community.profile.memberNumber": "رقم عضويتك في {{organization}}: {{number}}"
 }

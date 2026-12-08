@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import SiteShell from 'src/views/site/SiteShell'
 import StoryList from 'src/views/site/StoryList'
 import FollowButton from 'src/views/site/FollowButton'
+import FollowersButton from 'src/views/site/FollowersButton'
 import VerifiedBadge from 'src/views/site/VerifiedBadge'
 import BroadcastCard from 'src/views/site/BroadcastCard'
 import { pillSx } from 'src/views/site/SiteHeader'
@@ -157,9 +158,7 @@ const OrganizationPage = () => {
             ) : null}
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 6, mt: 5, color: 'text.secondary' }}>
-              <Typography variant='body2'>
-                <b>{org.followersCount}</b> {t('community.followers')}
-              </Typography>
+              <FollowersButton type='organization' id={org.slug} count={org.followersCount} />
               <Typography variant='body2'>
                 <b>{org.membersCount}</b> {t('community.people')}
               </Typography>

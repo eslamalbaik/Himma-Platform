@@ -2408,5 +2408,10 @@
   "errors.invalid_sources": "The source list is not valid (at most 30 sources).",
   "errors.invalid_source_title": "Give every source a title (up to 300 characters).",
   "errors.invalid_source_url": "A source link must start with http:// or https://.",
-  "errors.invalid_source_quote": "The quotation is too long (up to 2,000 characters)."
+  "errors.invalid_source_quote": "The quotation is too long (up to 2,000 characters).",
+  "community.followersTitle": "Followers",
+  "community.followersEmpty": "No followers yet.",
+  "community.followersMore": "Show more",
+  "community.team.memberNumber": "Member no. {{number}}",
+  "community.profile.memberNumber": "Your membership number at {{organization}}: {{number}}"
 }

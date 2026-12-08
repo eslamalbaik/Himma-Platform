@@ -136,6 +136,13 @@ const OrgPeopleTab = () => {
                 {member.email}
               </Typography>
             </Box>
+            {member.memberNumber ? (
+              <Chip
+                size='small'
+                variant='outlined'
+                label={t('community.team.memberNumber', { number: member.memberNumber })}
+              />
+            ) : null}
             {member.status === 'disabled' ? <Chip size='small' label={t('community.team.disabled')} /> : null}
             <TextField
               select

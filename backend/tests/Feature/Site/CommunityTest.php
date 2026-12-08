@@ -156,6 +156,30 @@ class CommunityTest extends TestCase
         $this->delete($url, [], ['Origin' => $site])->assertOk()->assertJsonPath('data.followersCount', 0);
     }
 
+    public function test_lists_the_followers_of_a_member_and_an_organization(): void
+    {
+        $author = User::factory()->role('member')->create();
+        $tenant = $this->org();
+        $fans = User::factory()->role('member')->count(3)->create();
+        $off = User::factory()->role('member')->create(['status' => 'disabled']);
+        foreach ([...$fans, $off] as $fan) {
+            Follow::create(['follower_id' => $fan->id, 'followable_type' => 'user', 'followable_id' => $author->id]);
+        }
+        Follow::create(['follower_id' => $fans[0]->id, 'followable_type' => 'tenant', 'followable_id' => $tenant->id]);
+
+        // Public: newest first, switched-off accounts left out.
+        $this->getJson("/api/public/followers/person/{$author->handle}?perPage=2")->assertOk()
+            ->assertJsonPath('meta.total', 3)->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.handle', $fans[2]->handle);
+        $this->getJson("/api/public/followers/organization/{$tenant->slug}")->assertOk()->assertJsonPath('data.0.handle', $fans[0]->handle);
+        $this->getJson('/api/public/followers/person/nobody')->assertStatus(404);
+
+        // The member's own list.
+        $this->getJson('/api/me/followers')->assertStatus(401);
+        $this->actingAs($author);
+        $this->getJson('/api/me/followers')->assertOk()->assertJsonPath('meta.total', 3)->assertJsonPath('data.0.isFollowing', false);
+    }
+
     public function test_follow_checks_its_target(): void
     {
         $me = $this->signIn('member');
@@ -312,6 +336,30 @@ class CommunityTest extends TestCase
         $this->putJson("/api/me/organization/members/{$other->cuid}", ['status' => 'disabled'])->assertStatus(404);
         $this->putJson("/api/me/organization/members/$id", ['email' => 'x@example.com'])->assertStatus(422);
         $this->assertSame('active', $other->fresh()->status);
+    }
+
+    // Every person of an organization has their own membership number there, counted per organization.
+    public function test_each_member_of_an_organization_gets_its_own_membership_number(): void
+    {
+        Mail::fake();
+        $admin = $this->orgAdmin();
+        $elsewhere = User::factory()->role('tenant_member')->create(['tenant_id' => $this->org()->id]);
+        $this->assertSame(1, $admin->fresh()->member_number);
+        $this->assertSame(1, $elsewhere->member_number);
+
+        $first = $this->postJson('/api/me/organization/members', ['email' => 'a1@example.com', 'nameAr' => 'أحمد', 'nameEn' => 'Ahmad', 'role' => 'tenant_member'])
+            ->assertCreated()->assertJsonPath('data.memberNumber', '0002')->json('data.id');
+        $this->postJson('/api/me/organization/members', ['email' => 'a2@example.com', 'nameAr' => 'بدر', 'nameEn' => 'Badr', 'role' => 'tenant_member'])
+            ->assertCreated()->assertJsonPath('data.memberNumber', '0003');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'organization_member.created', 'entity_id' => $first]);
+
+        // Editing keeps the number; another organization starts its own count; leaving drops it.
+        $this->putJson("/api/me/organization/members/$first", ['nameAr' => 'أحمد علي'])->assertOk()->assertJsonPath('data.memberNumber', '0002');
+        $member = User::where('cuid', $first)->first();
+        $member->update(['tenant_id' => $elsewhere->tenant_id]);
+        $this->assertSame(2, $member->fresh()->member_number);
+        $member->update(['tenant_id' => null]);
+        $this->assertNull($member->fresh()->member_number);
     }
 
     public function test_an_admin_cannot_lock_themselves_out_but_can_demote_another_admin(): void

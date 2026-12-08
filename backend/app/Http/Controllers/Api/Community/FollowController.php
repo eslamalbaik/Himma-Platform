@@ -37,6 +37,48 @@ class FollowController extends Controller
         return response()->json(['data' => $data])->header('Cache-Control', 'no-store');
     }
 
+    // Who follows the signed-in member, newest first (`/api/me/followers`).
+    public function followers(Request $request)
+    {
+        return $this->followersOf('user', $request->user()->id, $request);
+    }
+
+    // Who follows a person or an organization, on their public profile (`/api/public/followers/{type}/{key}`).
+    public function publicFollowers(Request $request, string $type, string $key)
+    {
+        $target = $this->resolve($type, $key);
+        if (! $target) {
+            return $this->error('not_found', 404);
+        }
+
+        return $this->followersOf($target[0], $target[1]->id, $request);
+    }
+
+    // Only active member accounts are listed; staff and switched-off accounts are counted out.
+    private function followersOf(string $columnType, int $id, Request $request)
+    {
+        $page = User::query()
+            ->join('follows', 'follows.follower_id', '=', 'users.id')
+            ->where('follows.followable_type', $columnType)->where('follows.followable_id', $id)
+            ->where('users.status', 'active')->whereIn('users.role', array_keys(config('roles.member_roles')))
+            ->orderByDesc('follows.id')
+            ->select('users.*', 'follows.created_at as followed_at')
+            ->paginate(min(max((int) $request->query('perPage', 20), 1), 50));
+
+        $viewer = $request->user();
+
+        return $this->paginated($page, fn (User $user) => [
+            'handle' => $user->handle,
+            'nameAr' => $user->name_ar,
+            'nameEn' => $user->name_en,
+            'avatarUrl' => $user->avatarUrl(),
+            'verified' => $user->isVerified(),
+            'isSelf' => $viewer?->id === $user->id,
+            'isFollowing' => Follow::isFollowing($viewer, 'user', $user->id),
+            'followedAt' => $user->followed_at ? date(DATE_ATOM, strtotime($user->followed_at)) : null,
+        ]);
+    }
+
     public function store(FollowFormRequest $request)
     {
         $target = $this->resolve($request->input('type'), $request->input('key'));
