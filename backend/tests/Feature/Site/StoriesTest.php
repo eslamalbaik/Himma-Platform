@@ -51,7 +51,7 @@ class StoriesTest extends TestCase
     public function test_a_writer_lists_the_sources_of_a_story(): void
     {
         $this->signIn('member');
-        $sources = [['kind' => 'research', 'title' => 'أثر القراءة', 'url' => 'https://example.org/r']];
+        $sources = [['title' => 'أثر القراءة', 'url' => 'https://example.org/r']];
 
         $id = $this->postJson('/api/me/stories', $this->payload(['sources' => $sources]))->assertCreated()
             ->assertJsonPath('data.sources.0.title', 'أثر القراءة')->json('data.id');
@@ -59,7 +59,7 @@ class StoriesTest extends TestCase
         // Left out, the sources stay; an empty list clears them.
         $this->putJson("/api/me/stories/$id", $this->payload())->assertOk()->assertJsonCount(1, 'data.sources');
         $this->putJson("/api/me/stories/$id", $this->payload(['sources' => []]))->assertOk()->assertJsonCount(0, 'data.sources');
-        $this->postJson('/api/me/stories', $this->payload(['sources' => [['kind' => 'book']]]))
+        $this->postJson('/api/me/stories', $this->payload(['sources' => [['url' => 'https://example.org']]]))
             ->assertStatus(422)->assertJsonPath('error.code', 'invalid_source_title');
     }
 

@@ -26,9 +26,7 @@ class Article extends Model
     // (the kind of organization the content belongs to) or the access level (who may read it).
     public const EDITORIAL_BADGES = ['educational', 'cultural', 'technical', 'scientific', 'social', 'economic'];
 
-    // The kinds of source an article can cite (`sources`, owner's request 2026-12-08), and how many it may list.
-    public const SOURCE_KINDS = ['book', 'article', 'research', 'website', 'report', 'interview', 'other'];
-
+    // How many sources (`sources`: a title and a link each, owner's request 2026-12-08/09) an article may list.
     public const MAX_SOURCES = 30;
 
     public const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn'];

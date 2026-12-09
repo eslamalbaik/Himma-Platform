@@ -65,7 +65,7 @@ class RepositoryTest extends TestCase
         $author = User::factory()->role('member')->create(['verified_at' => now()]);
         $strong = $this->published([
             'author_id' => $author->id, 'reviewed_by' => $editor->id, 'compliance_result' => 'compliant',
-            'sources' => [['kind' => 'book', 'title' => 'مرجع', 'author' => null, 'url' => null, 'quote' => null]],
+            'sources' => [['title' => 'مرجع', 'url' => null]],
         ]);
         $this->published(['reviewed_by' => null, 'compliance_result' => null]);
 

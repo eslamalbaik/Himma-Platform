@@ -120,8 +120,9 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   organization is `tenant_id`, the author or submitting body `author_name`, the review state `status`. Texts
   `admin.content.kind|badge|classification|accessLevel.*`, `magazine.tabs.*`.
 - **Owner's requests of 2026-12-08** (each in both languages and both communities):
-  - **Article sources and quotations** (المصادر والاقتباسات): `articles.sources` JSON, a list of `{kind, title, author,
-    url, quote}` (`Article::SOURCE_KINDS`, at most `Article::MAX_SOURCES` = 30), set in the dashboard's article form and the
+  - **Article sources** (المصادر): `articles.sources` JSON, a list of `{title, url}` only (the owner asked on 2026-12-09
+    to drop type, author and quote; older rows may still hold them and are ignored), at most `Article::MAX_SOURCES` = 30,
+    set in the dashboard's article form and the
     member's editor `/write` (shared rules `App\Http\Requests\Concerns\ArticleSources`; left out, they stay). Shown under
     the article (`src/views/site/sources/SourcesList.js`; editor `SourcesEditor.js`). This is not the older single
     `source` field (where a republished piece comes from). Texts `sources.*`, errors `errors.invalid_source_*`.

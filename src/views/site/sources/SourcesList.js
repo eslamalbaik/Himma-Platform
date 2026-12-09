@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 // ** Custom Components
 import Icon from 'src/@core/components/icon'
 
-// The sources and quotations under an article, numbered, each with its kind, author, link and quoted words.
+// The sources under an article, numbered, each a title that opens its link.
 const SourcesList = ({ sources, sx }) => {
   const { t } = useTranslation()
 
@@ -33,19 +33,6 @@ const SourcesList = ({ sources, sx }) => {
                 source.title
               )}
             </Typography>
-            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-              {t(`sources.kind.${source.kind}`)}
-              {source.author ? ` · ${source.author}` : ''}
-            </Typography>
-            {source.quote ? (
-              <Typography
-                component='blockquote'
-                variant='body2'
-                sx={{ m: 0, mt: 1, ps: 3, borderInlineStart: 3, borderColor: 'primary.main', fontStyle: 'italic' }}
-              >
-                {source.quote}
-              </Typography>
-            ) : null}
           </li>
         ))}
       </Box>
