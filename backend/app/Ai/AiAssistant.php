@@ -326,10 +326,11 @@ class AiAssistant
         return Tag::orderBy('id')->limit(100)->pluck($language === 'en' ? 'name_en' : 'name_ar')->filter()->values()->all();
     }
 
-    // The community's articles published in the last 30 days (at most 60), for the issue draft (§8.5).
+    // The community's articles published in the last 30 days (at most 60), for the issue draft (§8.5). Only those open
+    // to everyone: an issue is public, and articles for members, an organization or a few people never go to Gemini.
     public static function issueArticles(string $community)
     {
-        return Article::where('language', $community)->where('status', 'published')
+        return Article::readable()->where('language', $community)
             ->where('published_at', '>=', now()->subDays(30))
             ->with('section')->withCount('comments')
             ->orderByDesc('published_at')->limit(60)->get();

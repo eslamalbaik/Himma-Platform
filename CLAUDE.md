@@ -163,7 +163,7 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   or docs; `config('services.gemini')`). `App\Ai\AiAssistant` holds ten tasks, each one prompt and one schema, answered
   in the community's language: writer tasks `titles|improve|summary|tags|questions|quiz|precheck` (members may use them)
   and editor tasks `compliance|editor_report|issue_draft` (the issue draft reads the community's articles published in the
-  last 30 days and keeps only ids it was given). AI only suggests: nothing changes an article. Reading time is computed,
+  last 30 days that are open to everyone, `access_level = open`, and keeps only ids it was given). AI only suggests: nothing changes an article. Reading time is computed,
   and the audio version (AI-W-06) is the browser's speech synthesis (`src/views/ai/ListenButton.js`), nothing sent.
   Routes: `GET /api/admin/ai/status` (`read,ai_agent`), `POST /api/admin/ai/run` (`create,ai_agent`: super admin and
   platform editor; the auditor reads only), `GET /api/admin/ai/usage[/{id}]` (`read,reports`), `GET|PUT

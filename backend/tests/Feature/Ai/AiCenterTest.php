@@ -190,6 +190,28 @@ class AiCenterTest extends TestCase
         Http::assertSent(fn ($request) => str_contains($request['contents'][0]['parts'][0]['text'], $article->cuid));
     }
 
+    public function test_the_issue_draft_never_sends_articles_that_are_not_open_to_everyone(): void
+    {
+        $open = Article::factory()->status('published')->create(['language' => 'ar', 'published_at' => now()->subDays(2)]);
+        $closed = collect(['registered', 'followers', 'organization', 'restricted'])->map(fn ($level) => Article::factory()
+            ->status('published')->create(['language' => 'ar', 'published_at' => now()->subDays(2), 'access_level' => $level]));
+        $this->fakeGemini(['title' => 't', 'theme' => 't', 'intro' => 'i', 'nominations' => [], 'articles' => [
+            ['articleId' => $open->cuid, 'reason' => 'r'], ['articleId' => $closed[3]->cuid, 'reason' => 'r'],
+        ]]);
+        $this->signIn('platform_editor');
+
+        $this->postJson('/api/admin/ai/run', ['task' => 'issue_draft'])->assertOk()
+            ->assertJsonCount(1, 'data.result.articles')
+            ->assertJsonPath('data.result.articles.0.article.id', $open->cuid);
+
+        Http::assertSent(fn ($request) => str_contains($text = $request['contents'][0]['parts'][0]['text'], $open->cuid)
+            && $closed->every(fn ($article) => ! str_contains($text, $article->cuid)));
+
+        // With nothing open, there is nothing to draft from.
+        $open->update(['access_level' => 'registered']);
+        $this->postJson('/api/admin/ai/run', ['task' => 'issue_draft'])->assertStatus(422)->assertJsonPath('error.code', 'ai_no_articles');
+    }
+
     public function test_members_use_the_writer_tasks_on_their_own_stories_only(): void
     {
         $this->fakeGemini(['questions' => ['سؤال؟']]);
