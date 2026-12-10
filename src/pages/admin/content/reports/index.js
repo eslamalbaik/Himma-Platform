@@ -37,7 +37,7 @@ import { ArticleStatusChip, KeyedStatusChip } from 'src/views/admin/content/chip
 import ReasonDialog from 'src/views/admin/content/ReasonDialog'
 
 // Same lists as App\Models\ContentReport.
-const REASONS = ['misinformation', 'copyright', 'offensive', 'privacy', 'advertising', 'other']
+const REASONS = ['misinformation', 'error', 'plagiarism', 'copyright', 'offensive', 'privacy', 'advertising', 'other']
 const STATUSES = ['open', 'resolved', 'dismissed']
 const statusColors = { open: 'warning', resolved: 'success', dismissed: 'secondary' }
 

@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 
 const statusColors = {
   draft: 'secondary',
-  in_review: 'warning',
+  in_review: 'primary',
+  revision_required: 'warning',
   approved: 'info',
   published: 'success',
   rejected: 'error',

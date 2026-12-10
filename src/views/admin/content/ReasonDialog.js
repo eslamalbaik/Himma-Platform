@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import CustomTextField from 'src/@core/components/mui/text-field'
 
 // Asks for a written reason before a decision (reject, withdraw, close a complaint).
-// `children` can add extra controls above the text box.
+// `children` can add extra controls above the text box; `optional` lets it go without any text.
 const ReasonDialog = ({
   open,
   title,
@@ -25,6 +25,7 @@ const ReasonDialog = ({
   label,
   confirmLabel,
   color = 'error',
+  optional = false,
   submitting,
   errorCode,
   onConfirm,
@@ -54,6 +55,7 @@ const ReasonDialog = ({
           multiline
           minRows={3}
           autoFocus
+          inputProps={{ maxLength: optional ? 1000 : 2000 }}
           label={label || t('admin.content.reasonLabel')}
           value={reason}
           onChange={e => setReason(e.target.value)}
@@ -67,7 +69,7 @@ const ReasonDialog = ({
           variant='contained'
           color={color}
           onClick={() => onConfirm(reason)}
-          disabled={submitting || !reason.trim()}
+          disabled={submitting || (!optional && !reason.trim())}
         >
           {confirmLabel || t('admin.common.confirm')}
         </Button>

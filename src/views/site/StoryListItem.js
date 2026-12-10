@@ -61,7 +61,7 @@ const StoryListItem = ({ story, onSection }) => {
               ) : (
                 org
               )}
-              <VerifiedBadge verified={story.tenantVerified} size='0.95rem' />
+              <VerifiedBadge verified={story.tenantVerified} kind='organization' size='0.95rem' />
             </Box>
           ) : null}
           {story.accessLevel && story.accessLevel !== 'open' ? (

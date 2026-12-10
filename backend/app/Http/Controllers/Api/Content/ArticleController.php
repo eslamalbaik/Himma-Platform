@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Content;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Content\ArticleFormRequest;
 use App\Http\Requests\Content\ComplianceFormRequest;
+use App\Http\Requests\Content\PublishFormRequest;
 use App\Http\Requests\Content\ReasonFormRequest;
 use App\Models\Article;
 use App\Models\ArticleVersion;
@@ -19,6 +20,7 @@ class ArticleController extends Controller
     private const AUDIT_NAMES = [
         'submit' => 'submitted',
         'approve' => 'approved',
+        'revise' => 'revision_requested',
         'reject' => 'rejected',
         'publish' => 'published',
         'withdraw' => 'withdrawn',
@@ -124,10 +126,10 @@ class ArticleController extends Controller
         return $this->item($article->fresh(['section', 'issue', 'tenant', 'tags'])->toPublicArray(true));
     }
 
-    // Only drafts and rejected articles can be deleted; anything that went further stays on record.
+    // Only drafts and articles sent back or rejected can be deleted; anything that went further stays on record.
     public function destroy(Request $request, Article $article)
     {
-        if (! in_array($article->status, ['draft', 'rejected'], true)) {
+        if (! $article->isDeletable()) {
             return $this->error('article_locked', 409);
         }
 
@@ -150,7 +152,7 @@ class ArticleController extends Controller
 
         // A warning sends the article to human review (CMP-04); an approved article that no longer
         // passes goes back to review so it cannot be published (CMP-03).
-        if ($result !== 'compliant' && in_array($article->status, ['draft', 'rejected', 'approved'], true)) {
+        if ($result !== 'compliant' && in_array($article->status, ['draft', 'revision_required', 'approved'], true)) {
             $updates['status'] = 'in_review';
         }
 
@@ -180,18 +182,36 @@ class ArticleController extends Controller
         return $this->transition($request, $article, 'approve', ['review_note' => null]);
     }
 
+    // Sends the article back to its author with what to change; they edit it and submit it again.
+    public function revise(ReasonFormRequest $request, Article $article)
+    {
+        return $this->transition($request, $article, 'revise', ['review_note' => $request->reason()]);
+    }
+
+    // A final decision: the article stays on record as it is and cannot be sent again.
     public function reject(ReasonFormRequest $request, Article $article)
     {
         return $this->transition($request, $article, 'reject', ['review_note' => $request->reason()]);
     }
 
-    public function publish(Request $request, Article $article)
+    // The first publication date stays; publishing again after a withdrawal sets the last update date and
+    // adds the editor's note, if any, to the corrections readers see.
+    public function publish(PublishFormRequest $request, Article $article)
     {
         if ($article->canDo('publish') && $article->compliance_result === 'non_compliant') {
             return $this->error('compliance_failed', 409);
         }
 
-        return $this->transition($request, $article, 'publish', ['published_at' => now()]);
+        if (! $article->published_at) {
+            return $this->transition($request, $article, 'publish', ['published_at' => now()]);
+        }
+
+        $corrections = $article->corrections ?? [];
+        if ($note = $request->note()) {
+            $corrections = array_slice([...$corrections, ['note' => $note, 'at' => now()->toIso8601String()]], -Article::MAX_CORRECTIONS);
+        }
+
+        return $this->transition($request, $article, 'publish', ['revised_at' => now(), 'corrections' => $corrections ?: null], ['updateNote' => $note]);
     }
 
     // Withdrawal after publication (GOV-02) keeps the article and its reason on record.
@@ -214,7 +234,7 @@ class ArticleController extends Controller
         ]);
     }
 
-    private function transition(Request $request, Article $article, string $action, array $extra = [])
+    private function transition(Request $request, Article $article, string $action, array $extra = [], array $audit = [])
     {
         if (! $article->canDo($action)) {
             return $this->error('invalid_article_transition', 409);
@@ -228,7 +248,7 @@ class ArticleController extends Controller
             'from' => $from,
             'to' => $article->status,
             'reason' => $extra['review_note'] ?? $extra['withdrawal_reason'] ?? null,
-        ]));
+        ] + $audit));
 
         return $this->item($article->fresh(['section', 'issue', 'tenant', 'tags', 'reviewer'])->toPublicArray());
     }

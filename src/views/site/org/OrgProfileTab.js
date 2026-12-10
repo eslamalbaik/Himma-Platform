@@ -94,7 +94,7 @@ const OrgProfileTab = () => {
         </Button>
         {verified ? (
           <span>
-            <VerifiedBadge verified /> {t('community.verification.done')}
+            <VerifiedBadge verified kind='organization' /> {t('community.verification.done')}
           </span>
         ) : (
           <Button component={Link} href='/me/profile' size='small' color='secondary'>

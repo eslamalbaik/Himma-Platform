@@ -42,32 +42,36 @@ import ComplianceDialog from './ComplianceDialog'
 import ReasonDialog from './ReasonDialog'
 import ReviewAssignDialog from './ReviewAssignDialog'
 
-const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn']
+const STATUSES = ['draft', 'in_review', 'revision_required', 'approved', 'published', 'rejected', 'withdrawn']
+const EDITABLE = ['draft', 'in_review', 'revision_required', 'approved']
 const AXES = ['knowledge', 'people', 'data', 'identity']
 
 // Which workflow actions each status offers, and the permission each needs
 // (same rules as App\Models\Article::TRANSITIONS and routes/api.php).
 const ACTIONS = [
-  { key: 'edit', icon: 'tabler:edit', ability: 'update', when: ['draft', 'in_review', 'approved', 'rejected'] },
-  { key: 'submit', icon: 'tabler:send', ability: 'update', when: ['draft', 'rejected'], confirm: true },
-  {
-    key: 'compliance',
-    icon: 'tabler:shield-check',
-    ability: 'update',
-    when: ['draft', 'in_review', 'approved', 'rejected']
-  },
+  { key: 'edit', icon: 'tabler:edit', ability: 'update', when: EDITABLE },
+  { key: 'submit', icon: 'tabler:send', ability: 'update', when: ['draft', 'revision_required'], confirm: true },
+  { key: 'compliance', icon: 'tabler:shield-check', ability: 'update', when: EDITABLE },
   { key: 'review', icon: 'tabler:clipboard-check', ability: 'manage', when: ['in_review'] },
   { key: 'approve', icon: 'tabler:circle-check', ability: 'manage', when: ['in_review'], confirm: true },
+  { key: 'revise', icon: 'tabler:file-pencil', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'reject', icon: 'tabler:circle-x', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['approved'], confirm: true },
   { key: 'withdraw', icon: 'tabler:eye-off', ability: 'manage', when: ['published'], reason: true },
   { key: 'restore', icon: 'tabler:arrow-back-up', ability: 'manage', when: ['withdrawn'], confirm: true },
-  { key: 'delete', icon: 'tabler:trash', ability: 'delete', when: ['draft', 'rejected'], confirm: true }
+  {
+    key: 'delete',
+    icon: 'tabler:trash',
+    ability: 'delete',
+    when: ['draft', 'revision_required', 'rejected'],
+    confirm: true
+  }
 ]
 
 const DONE = {
   submit: 'submitted',
   approve: 'approved',
+  revise: 'revisionRequested',
   reject: 'rejected',
   publish: 'published',
   withdraw: 'withdrawn',
@@ -133,6 +137,9 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
       loadFull(article).then(full => setForm({ open: true, article: full }))
     } else if (action.key === 'review') {
       setReviewTarget(article)
+    } else if (action.key === 'publish' && article.publishedAt) {
+      // Published before: ask for an optional note on what changed instead of a plain confirmation.
+      setPending({ action: { ...action, confirm: false, republish: true }, article })
     } else {
       setPending({ action, article })
     }
@@ -440,6 +447,19 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
         submitting={submitting}
         errorCode={error}
         onConfirm={reason => run({ reason })}
+        onClose={() => setPending(null)}
+      />
+      <ReasonDialog
+        open={Boolean(pending?.action.republish)}
+        optional
+        color='primary'
+        title={t('admin.content.republish.title')}
+        message={t('admin.content.republish.message')}
+        label={t('admin.content.republish.label')}
+        confirmLabel={t('admin.content.action.publish')}
+        submitting={submitting}
+        errorCode={error}
+        onConfirm={note => run({ note })}
         onClose={() => setPending(null)}
       />
       <ConfirmDialog

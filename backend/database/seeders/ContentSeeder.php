@@ -76,13 +76,17 @@ class ContentSeeder extends Seeder
         $school = Tenant::where('type', 'school')->first();
 
         $articles = [
-            ['الذكاء الاصطناعي شريكاً للمعلم', 'Innovation and AI', 'published', $issue1->id, ['teachers', 'researchers'], [0, 3], ['compliance_checks' => $pass, 'compliance_result' => 'compliant', 'published_at' => now()->subMonth()]],
-            ['كلمة رئيس الجمعية', 'Editorial', 'published', $issue1->id, ['teachers', 'parents'], [5], ['compliance_checks' => $pass, 'compliance_result' => 'compliant', 'published_at' => now()->subMonth()]],
+            ['الذكاء الاصطناعي شريكاً للمعلم', 'Innovation and AI', 'published', $issue1->id, ['teachers', 'researchers'], [0, 3], [
+                'compliance_checks' => $pass, 'compliance_result' => 'compliant', 'published_at' => now()->subMonth(),
+                'nature' => 'analysis', 'ai_use' => ['editing'], 'revised_at' => now()->subWeeks(2),
+                'corrections' => [['note' => 'صُحّحت نسبة المعلمين في الفقرة الثانية بعد بلاغ من أحد القرّاء.', 'at' => now()->subWeeks(2)->toIso8601String()]],
+            ]],
+            ['كلمة رئيس الجمعية', 'Editorial', 'published', $issue1->id, ['teachers', 'parents'], [5], ['compliance_checks' => $pass, 'compliance_result' => 'compliant', 'published_at' => now()->subMonth(), 'nature' => 'opinion']],
             ['التقويم من أجل التعلم', 'Measurement and assessment', 'approved', $issue2->id, ['teachers'], [1], ['compliance_checks' => $pass, 'compliance_result' => 'compliant']],
             ['قيادة التغيير في المدرسة', 'Education figures', 'in_review', $issue2->id, ['school_leaders'], [2], ['compliance_checks' => ['source' => 'warn'] + $pass, 'compliance_result' => 'needs_review']],
             ['مدرسة خضراء في رأس الخيمة', 'Sustainability and green education', 'in_review', null, ['students', 'teachers'], [4], []],
             ['تجربتي مع الفصل المقلوب', 'Field experiences', 'draft', null, ['teachers'], [3], []],
-            ['أرقام التعليم في 2026', 'Indicators and infographics', 'rejected', null, ['decision_makers'], [], ['review_note' => 'الأرقام تحتاج إلى مصدر رسمي.']],
+            ['أرقام التعليم في 2026', 'Indicators and infographics', 'revision_required', null, ['decision_makers'], [], ['review_note' => 'الأرقام تحتاج إلى مصدر رسمي.']],
             ['إعلان: برنامج تدريبي للمعلمين', 'Professional development', 'withdrawn', null, ['teachers'], [], [
                 'is_sponsored' => true, 'compliance_checks' => $pass, 'compliance_result' => 'compliant',
                 'published_at' => now()->subWeeks(3), 'withdrawn_at' => now()->subWeek(), 'withdrawal_reason' => 'لم يُوسم كإعلان بشكل واضح.',

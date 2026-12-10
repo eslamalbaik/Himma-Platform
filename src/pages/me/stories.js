@@ -37,7 +37,7 @@ const TABS = {
   drafts: ['draft'],
   review: ['in_review', 'approved'],
   published: ['published'],
-  returned: ['rejected', 'withdrawn']
+  returned: ['revision_required', 'rejected', 'withdrawn']
 }
 
 const MyStoriesPage = () => {
@@ -155,7 +155,7 @@ const MyStoriesPage = () => {
                     </Typography>
                   ) : null}
                 </Box>
-                {story.status === 'rejected' && story.reviewNote ? (
+                {['revision_required', 'rejected'].includes(story.status) && story.reviewNote ? (
                   <Typography variant='body2' sx={{ color: 'warning.main', mb: 1 }}>
                     {t('site.mine.editorNote', { note: story.reviewNote })}
                   </Typography>
@@ -166,12 +166,12 @@ const MyStoriesPage = () => {
                       ? t('site.mine.publishedOn', { date: formatDate(story.publishedAt, i18n.language) })
                       : t('site.mine.editedOn', { date: formatDate(story.updatedAt, i18n.language) })}
                   </Typography>
-                  {['draft', 'in_review', 'approved', 'rejected'].includes(story.status) ? (
+                  {['draft', 'in_review', 'revision_required', 'approved'].includes(story.status) ? (
                     <Button component={Link} href={`/write/${story.id}`} size='small' color='secondary'>
                       {t('site.mine.edit')}
                     </Button>
                   ) : null}
-                  {['draft', 'rejected'].includes(story.status) ? (
+                  {['draft', 'revision_required', 'rejected'].includes(story.status) ? (
                     <Button size='small' color='error' onClick={() => setDeleting(story)}>
                       {t('site.mine.delete')}
                     </Button>

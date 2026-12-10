@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 // A signed-in member's own stories (`/write`, `/me/stories`). A story is an article with the member as
-// author; it goes draft → in review, and only editors in the dashboard approve and publish it (PUB-01).
+// author; it goes draft → in review (and back, when the editors ask for a revision), and only editors in the dashboard approve and publish it (PUB-01).
 // Anyone else's article answers 404, never 403, so ids cannot be probed.
 class StoryController extends Controller
 {
@@ -105,14 +105,14 @@ class StoryController extends Controller
         return $this->item($article->toStoryArray());
     }
 
-    // Only drafts and rejected stories can be deleted; anything that went further stays on record.
+    // Only drafts and stories sent back or rejected can be deleted; anything that went further stays on record.
     public function destroy(Request $request, string $cuid)
     {
         $article = $this->own($request, $cuid);
         if (! $article) {
             return $this->error('not_found', 404);
         }
-        if (! in_array($article->status, ['draft', 'rejected'], true)) {
+        if (! $article->isDeletable()) {
             return $this->error('article_locked', 409);
         }
 

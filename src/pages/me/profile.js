@@ -68,7 +68,7 @@ const VerificationBox = ({ subject, verified, requests, onSent }) => {
       <Typography sx={{ fontWeight: 600, mb: 1 }}>{t(`community.verification.${subject}`)}</Typography>
       {verified ? (
         <Typography variant='body2' sx={{ color: 'success.main' }}>
-          <VerifiedBadge verified /> {t('community.verification.done')}
+          <VerifiedBadge verified kind={subject} /> {t('community.verification.done')}
         </Typography>
       ) : pending ? (
         <Alert severity='info'>{t('community.verification.pending')}</Alert>
@@ -306,7 +306,7 @@ const MyProfilePage = () => {
               sx={{ flex: 1, color: 'inherit', textDecoration: 'none', fontWeight: 500 }}
             >
               {lang === 'en' ? item.nameEn : item.nameAr}
-              <VerifiedBadge verified={item.verified} />
+              <VerifiedBadge verified={item.verified} kind={item.type} />
             </Box>
             <Chip size='small' variant='outlined' label={t(`community.followTypes.${item.type}`)} />
             <Button size='small' color='secondary' onClick={() => unfollow(item)}>

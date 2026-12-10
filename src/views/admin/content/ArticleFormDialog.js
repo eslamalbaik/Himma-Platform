@@ -22,6 +22,7 @@ import TenantPicker from 'src/views/admin/billing/TenantPicker'
 import { localName, pickLang } from 'src/views/admin/billing/format'
 import { currentCommunity } from 'src/configs/community'
 import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
+import AiUseEditor, { NATURES } from 'src/views/site/disclosure/AiUseEditor'
 
 // Same lists as App\Models\Article.
 // The institutional classification: which kind of organization the content belongs to.
@@ -46,6 +47,8 @@ const emptyArticle = {
   classification: 'public',
   accessLevel: 'open',
   editorialBadge: '',
+  nature: '',
+  aiUse: [],
   tenant: null,
   authorName: '',
   audiences: [],
@@ -68,6 +71,8 @@ const toForm = article => ({
   classification: article.classification,
   accessLevel: article.accessLevel || 'open',
   editorialBadge: article.editorialBadge || '',
+  nature: article.nature || '',
+  aiUse: article.aiUse || [],
   tenant: article.tenantId
     ? { id: article.tenantId, nameAr: article.tenantNameAr, nameEn: article.tenantNameEn }
     : null,
@@ -117,6 +122,7 @@ const ArticleFormDialog = ({
       sectionId: rest.sectionId || null,
       issueId: rest.issueId || null,
       editorialBadge: rest.editorialBadge || null,
+      nature: rest.nature || null,
       sources: cleanSources(rest.sources),
       tenantId: needsTenant ? tenant?.id || null : null
     })
@@ -221,7 +227,7 @@ const ArticleFormDialog = ({
               />
             </Grid>
 
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} sm={6} md={3}>
               <Controller
                 name='classification'
                 control={control}
@@ -242,7 +248,7 @@ const ArticleFormDialog = ({
                 )}
               />
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} sm={6} md={3}>
               <Controller
                 name='accessLevel'
                 control={control}
@@ -263,7 +269,7 @@ const ArticleFormDialog = ({
                 )}
               />
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} sm={6} md={3}>
               <Controller
                 name='editorialBadge'
                 control={control}
@@ -279,6 +285,28 @@ const ArticleFormDialog = ({
                     {EDITORIAL_BADGES.map(value => (
                       <MenuItem key={value} value={value}>
                         {t(`admin.content.badge.${value}`)}
+                      </MenuItem>
+                    ))}
+                  </CustomTextField>
+                )}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Controller
+                name='nature'
+                control={control}
+                render={({ field }) => (
+                  <CustomTextField
+                    {...field}
+                    select
+                    fullWidth
+                    label={t('admin.content.field.nature')}
+                    helperText={t('admin.content.natureHint')}
+                  >
+                    <MenuItem value=''>{t('admin.content.none')}</MenuItem>
+                    {NATURES.map(value => (
+                      <MenuItem key={value} value={value}>
+                        {t(`admin.content.nature.${value}`)}
                       </MenuItem>
                     ))}
                   </CustomTextField>
@@ -359,6 +387,13 @@ const ArticleFormDialog = ({
                 name='sources'
                 control={control}
                 render={({ field }) => <SourcesEditor value={field.value} onChange={field.onChange} />}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <Controller
+                name='aiUse'
+                control={control}
+                render={({ field }) => <AiUseEditor value={field.value} onChange={field.onChange} />}
               />
             </Grid>
             <Grid item xs={12}>

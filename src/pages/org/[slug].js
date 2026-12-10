@@ -105,7 +105,7 @@ const OrganizationPage = () => {
                   sx={{ fontFamily: serifFont(lang), fontSize: { xs: '1.8rem', md: '2.3rem' }, fontWeight: 700 }}
                 >
                   {name}
-                  <VerifiedBadge verified={org.verified} size='1.6rem' />
+                  <VerifiedBadge verified={org.verified} kind='organization' size='1.6rem' />
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mt: 1 }}>
                   <Chip size='small' variant='outlined' label={t(`community.orgTypes.${org.type}`)} />

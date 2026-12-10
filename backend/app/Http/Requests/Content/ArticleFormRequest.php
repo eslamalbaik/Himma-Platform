@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Content;
 
 use App\Http\Requests\ApiRequest;
+use App\Http\Requests\Concerns\ArticleDisclosure;
 use App\Http\Requests\Concerns\ArticleSources;
 use App\Models\Article;
 use App\Models\Issue;
@@ -16,7 +17,7 @@ use Illuminate\Validation\Rule;
 // dashboard's switcher and keeps it; its client and issue must belong to the same community.
 class ArticleFormRequest extends ApiRequest
 {
-    use ArticleSources;
+    use ArticleDisclosure, ArticleSources;
 
     protected function prepareForValidation(): void
     {
@@ -53,7 +54,7 @@ class ArticleFormRequest extends ApiRequest
             'rightsNote' => ['nullable', 'string', 'max:2000'],
             'tagIds' => ['nullable', 'array'],
             'tagIds.*' => ['string', Rule::exists('tags', 'cuid')],
-        ] + $this->sourceRules();
+        ] + $this->sourceRules() + $this->disclosureRules();
     }
 
     protected function codes(): array
@@ -78,7 +79,7 @@ class ArticleFormRequest extends ApiRequest
             'rightsNote' => 'invalid_rights_note',
             'tagIds' => 'invalid_tag',
             'tagIds.*' => 'invalid_tag',
-        ] + $this->sourceCodes();
+        ] + $this->sourceCodes() + $this->disclosureCodes();
     }
 
     public function fields(): array
@@ -86,7 +87,7 @@ class ArticleFormRequest extends ApiRequest
         $tenantNeeded = $this->needsTenant();
 
         // Left out, the kind and the access level stay as they are (a new article is an open `article`).
-        return $this->sourceFields() + ($this->filled('kind') ? ['kind' => $this->input('kind')] : [])
+        return $this->sourceFields() + $this->disclosureFields() + ($this->filled('kind') ? ['kind' => $this->input('kind')] : [])
             + ($this->filled('accessLevel') ? ['access_level' => $this->input('accessLevel')] : []) + [
                 'title' => trim($this->input('title')),
                 'summary' => $this->input('summary'),

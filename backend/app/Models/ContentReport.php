@@ -11,7 +11,8 @@ class ContentReport extends Model
 {
     use HasCuid;
 
-    public const REASONS = ['misinformation', 'copyright', 'offensive', 'privacy', 'advertising', 'other'];
+    // `error` (a factual mistake) and `plagiarism` come from the governance document 2.0, §6.
+    public const REASONS = ['misinformation', 'error', 'plagiarism', 'copyright', 'offensive', 'privacy', 'advertising', 'other'];
 
     public const STATUSES = ['open', 'resolved', 'dismissed'];
 

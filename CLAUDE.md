@@ -119,6 +119,23 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   story `audience` (`public|followers|institutional`) maps to it through `Article::AUDIENCE_ACCESS`. The linked
   organization is `tenant_id`, the author or submitting body `author_name`, the review state `status`. Texts
   `admin.content.kind|badge|classification|accessLevel.*`, `magazine.tabs.*`.
+- **Governance document 2.0, phase 1 (وثيقة المنصة والضوابط، 2026-12-10):** the owner's document (§5 article
+  statuses, §6 sources and reliability, §7 AI). **Statuses** `draft → in_review → approved (shown as "Editorially
+  reviewed" مراجع تحريرياً) → published`; from review an editor either asks for a revision (`POST .../{id}/revise`,
+  reason required, status `revision_required` مطلوب تعديل: the author edits and submits again) or rejects
+  (`rejected` is **final**: not editable, not resubmittable, still deletable); `withdrawn` is shown as "Suspended"
+  موقوف. Rows that were `rejected` before became `revision_required` (migration `2026_12_10_000000`). Lists in
+  `Article::EDITABLE_STATUSES|DELETABLE_STATUSES`. **Nature of the text** `articles.nature`
+  (`opinion|news|information|analysis`, not the content type `kind`) and the writer's **AI disclosure**
+  `articles.ai_use` (JSON list of `writing|editing|translation|media`, empty = no substantial use), both in the
+  dashboard form and `/write` (trait `ArticleDisclosure`; left out, they stay; UI `src/views/site/disclosure`).
+  **Last update:** publishing again keeps the first `published_at`, sets `revised_at` and appends the editor's
+  optional `note` to `articles.corrections` (`[{note, at}]`, at most `Article::MAX_CORRECTIONS`), shown under the
+  article as "Updates and corrections". **Badges** (§6 texts, `badges.*`): Verified Author / Verified Institution
+  are the blue tick (`VerifiedBadge kind='person|organization'`), Editorially Reviewed is
+  `Article::isEditoriallyReviewed()` (published and `reviewed_by` set; `editoriallyReviewed` in the reader API,
+  `ReviewedBadge`), never "peer reviewed". Report reasons gained `error` and `plagiarism`. Phases 2-4 (verification
+  documents and appeals, media licences, policy pages) are not built yet.
 - **Owner's requests of 2026-12-08** (each in both languages and both communities):
   - **Article sources** (المصادر): `articles.sources` JSON, a list of `{title, url}` only (the owner asked on 2026-12-09
     to drop type, author and quote; older rows may still hold them and are ignored), at most `Article::MAX_SOURCES` = 30,

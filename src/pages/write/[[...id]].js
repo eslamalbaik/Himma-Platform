@@ -30,6 +30,7 @@ import SiteHeader, { pillSx } from 'src/views/site/SiteHeader'
 import StoryEditor from 'src/views/site/StoryEditor'
 import AiAssistantDialog from 'src/views/ai/AiAssistantDialog'
 import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
+import AiUseEditor, { NATURES } from 'src/views/site/disclosure/AiUseEditor'
 
 // ** Hooks
 import { useAuth } from 'src/hooks/useAuth'
@@ -38,7 +39,7 @@ import { useAuth } from 'src/hooks/useAuth'
 import { countWords, serifFont, storyDir, ink } from 'src/views/site/storyText'
 import { EDITORIAL_BADGES, KINDS } from 'src/views/admin/content/ArticleFormDialog'
 
-const EDITABLE = ['draft', 'in_review', 'approved', 'rejected']
+const EDITABLE = ['draft', 'in_review', 'revision_required', 'approved']
 const AUDIENCES = ['public', 'followers', 'institutional']
 
 const emptyStory = lang => ({
@@ -50,6 +51,8 @@ const emptyStory = lang => ({
   audience: 'public',
   kind: 'article',
   editorialBadge: '',
+  nature: '',
+  aiUse: [],
   sources: []
 })
 
@@ -99,6 +102,8 @@ const WritePage = () => {
           audience: s.audience || 'public',
           kind: s.kind || 'article',
           editorialBadge: s.editorialBadge || '',
+          nature: s.nature || '',
+          aiUse: s.aiUse || [],
           sources: s.sources || []
         })
         setStatus(s.status)
@@ -133,6 +138,7 @@ const WritePage = () => {
       ...story,
       sectionId: story.sectionId || null,
       editorialBadge: story.editorialBadge || null,
+      nature: story.nature || null,
       sources: cleanSources(story.sources)
     }
     // An audience the editors set (registered members, restricted) is not one a writer can choose: leave it as it is.
@@ -183,7 +189,7 @@ const WritePage = () => {
     toast.success(t('ai.applied'))
   }
 
-  const canSubmit = ['draft', 'rejected'].includes(status)
+  const canSubmit = ['draft', 'revision_required'].includes(status)
   const font = serifFont(story.language)
 
   const actions = (
@@ -234,9 +240,11 @@ const WritePage = () => {
   return (
     <SiteShell title={t('site.write.title')} header={<SiteHeader actions={actions} />} footer={false}>
       <Box sx={{ maxWidth: 760, mx: 'auto', px: { xs: 4, sm: 6 }, pt: { xs: 6, md: 10 }, pb: 20 }}>
-        {status === 'rejected' ? (
-          <Alert severity='warning' sx={{ mb: 6 }}>
-            <Typography sx={{ fontWeight: 600 }}>{t('site.write.rejected')}</Typography>
+        {['revision_required', 'rejected'].includes(status) ? (
+          <Alert severity={status === 'rejected' ? 'error' : 'warning'} sx={{ mb: 6 }}>
+            <Typography sx={{ fontWeight: 600 }}>
+              {t(status === 'rejected' ? 'site.write.rejected' : 'site.write.revisionRequired')}
+            </Typography>
             {reviewNote ? <Typography variant='body2'>{reviewNote}</Typography> : null}
           </Alert>
         ) : null}
@@ -245,7 +253,7 @@ const WritePage = () => {
             {t('site.write.inReview')}
           </Alert>
         ) : null}
-        {!editable && !loading ? (
+        {!editable && !loading && status !== 'rejected' ? (
           <Alert
             severity='success'
             sx={{ mb: 6 }}
@@ -296,6 +304,23 @@ const WritePage = () => {
             {EDITORIAL_BADGES.map(value => (
               <MenuItem key={value} value={value}>
                 {t(`admin.content.badge.${value}`)}
+              </MenuItem>
+            ))}
+          </TextField>
+          {/* Opinion is told apart from news, information and analysis. */}
+          <TextField
+            select
+            size='small'
+            value={story.nature}
+            onChange={change('nature')}
+            disabled={!editable}
+            label={t('admin.content.field.nature')}
+            sx={{ minWidth: 140 }}
+          >
+            <MenuItem value=''>{t('admin.content.none')}</MenuItem>
+            {NATURES.map(value => (
+              <MenuItem key={value} value={value}>
+                {t(`admin.content.nature.${value}`)}
               </MenuItem>
             ))}
           </TextField>
@@ -410,6 +435,16 @@ const WritePage = () => {
                 disabled={!editable}
                 onChange={sources => {
                   setStory(prev => ({ ...prev, sources }))
+                  setDirty(true)
+                }}
+              />
+            </Box>
+            <Box sx={{ mt: 10 }}>
+              <AiUseEditor
+                value={story.aiUse}
+                disabled={!editable}
+                onChange={aiUse => {
+                  setStory(prev => ({ ...prev, aiUse }))
                   setDirty(true)
                 }}
               />

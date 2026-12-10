@@ -292,6 +292,7 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::post('articles/{article}/submit', [ArticleController::class, 'submit'])->middleware('ability:update,content');
             Route::post('articles/{article}/compliance', [ArticleController::class, 'compliance'])->middleware('ability:update,content');
             Route::post('articles/{article}/approve', [ArticleController::class, 'approve'])->middleware('ability:manage,content');
+            Route::post('articles/{article}/revise', [ArticleController::class, 'revise'])->middleware('ability:manage,content');
             Route::post('articles/{article}/reject', [ArticleController::class, 'reject'])->middleware('ability:manage,content');
             Route::post('articles/{article}/publish', [ArticleController::class, 'publish'])->middleware('ability:manage,content');
             Route::post('articles/{article}/withdraw', [ArticleController::class, 'withdraw'])->middleware('ability:manage,content');

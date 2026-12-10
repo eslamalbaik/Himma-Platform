@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 // A governed article (REQUIREMENTS.md §1-6). Nothing is published directly:
-// draft → in_review → approved → published, with rejected and withdrawn on the side.
+// draft → in_review → approved (editorially reviewed) → published. From review an editor may ask for a revision
+// (revision_required, the author fixes it and sends it again) or reject it (final); a published article can be
+// withdrawn (suspended) and restored to review. Governance document 2.0, §5.
 class Article extends Model
 {
     use HasCuid, HasFactory;
@@ -29,7 +31,23 @@ class Article extends Model
     // How many sources (`sources`: a title and a link each, owner's request 2026-12-08/09) an article may list.
     public const MAX_SOURCES = 30;
 
-    public const STATUSES = ['draft', 'in_review', 'approved', 'published', 'rejected', 'withdrawn'];
+    public const STATUSES = ['draft', 'in_review', 'revision_required', 'approved', 'published', 'rejected', 'withdrawn'];
+
+    // The statuses in which the text can still change, and those in which it can be deleted.
+    public const EDITABLE_STATUSES = ['draft', 'in_review', 'revision_required', 'approved'];
+
+    public const DELETABLE_STATUSES = ['draft', 'revision_required', 'rejected'];
+
+    // The nature of the text (§6 of the governance document): personal opinion is told apart from news,
+    // information and analysis. Not the content type (`kind`).
+    public const NATURES = ['opinion', 'news', 'information', 'analysis'];
+
+    // What the writer used AI tools for, when the use was substantial (§7): writing, rewording, translating, or
+    // producing the article's media. Empty or null means no substantial use.
+    public const AI_USES = ['writing', 'editing', 'translation', 'media'];
+
+    // How many update notes (corrections) an article keeps for readers.
+    public const MAX_CORRECTIONS = 50;
 
     // The institutional classification (التصنيف المؤسسي): which kind of organization the content belongs to.
     // Institutional and government content must name its client.
@@ -56,8 +74,9 @@ class Article extends Model
 
     // Which status each workflow action starts from, and where it leads.
     public const TRANSITIONS = [
-        'submit' => [['draft', 'rejected'], 'in_review'],
+        'submit' => [['draft', 'revision_required'], 'in_review'],
         'approve' => [['in_review'], 'approved'],
+        'revise' => [['in_review'], 'revision_required'],
         'reject' => [['in_review'], 'rejected'],
         'publish' => [['approved'], 'published'],
         'withdraw' => [['published'], 'withdrawn'],
@@ -65,10 +84,10 @@ class Article extends Model
     ];
 
     protected $fillable = [
-        'title', 'summary', 'cover_path', 'body', 'language', 'kind', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
+        'title', 'summary', 'cover_path', 'body', 'language', 'kind', 'nature', 'ai_use', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
         'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'sources', 'status',
         'compliance_checks', 'compliance_result', 'compliance_checked_at', 'review_note', 'reviewed_by',
-        'published_at', 'withdrawn_at', 'withdrawal_reason',
+        'published_at', 'revised_at', 'corrections', 'withdrawn_at', 'withdrawal_reason',
     ];
 
     protected function casts(): array
@@ -76,10 +95,13 @@ class Article extends Model
         return [
             'audiences' => 'array',
             'sources' => 'array',
+            'ai_use' => 'array',
+            'corrections' => 'array',
             'is_sponsored' => 'boolean',
             'compliance_checks' => 'array',
             'compliance_checked_at' => 'datetime',
             'published_at' => 'datetime',
+            'revised_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
     }
@@ -103,9 +125,34 @@ class Article extends Model
     }
 
     // Edits are allowed until the article is published; a published article is changed by withdrawing it.
+    // A rejected article is a final decision and stays as it was.
     public function isEditable(): bool
     {
-        return in_array($this->status, ['draft', 'in_review', 'approved', 'rejected'], true);
+        return in_array($this->status, self::EDITABLE_STATUSES, true);
+    }
+
+    public function isDeletable(): bool
+    {
+        return in_array($this->status, self::DELETABLE_STATUSES, true);
+    }
+
+    // The "Editorially reviewed" badge (§2, §6 of the governance document): a published article that passed the
+    // editors' review. It says nothing about academic peer review or the writer's verification.
+    public function isEditoriallyReviewed(): bool
+    {
+        return $this->status === 'published' && $this->reviewed_by !== null;
+    }
+
+    // What readers see about how the text was written and changed: its nature, the AI disclosure, the last
+    // update and its notes.
+    public function disclosureArray(): array
+    {
+        return [
+            'nature' => $this->nature,
+            'aiUse' => $this->ai_use ?? [],
+            'revisedAt' => optional($this->revised_at)->toIso8601String(),
+            'corrections' => $this->corrections ?? [],
+        ];
     }
 
     public function section(): BelongsTo
@@ -279,9 +326,10 @@ class Article extends Model
             'sources' => $this->sources ?? [],
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
             'reliability' => $this->reliability(),
+            'editoriallyReviewed' => $this->isEditoriallyReviewed(),
             'wordCount' => count(preg_split('/\s+/u', trim(strip_tags((string) $this->body)), -1, PREG_SPLIT_NO_EMPTY)),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
-        ] + ($withBody ? ['body' => $this->body] : []);
+        ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
     }
 
     // A member's own story as they see it while writing: its review status and the editor's note.
@@ -302,7 +350,7 @@ class Article extends Model
             'publishedAt' => optional($this->published_at)->toIso8601String(),
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
-        ] + ($withBody ? ['body' => $this->body] : []);
+        ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
     }
 
     public function toPublicArray(bool $withBody = false): array
@@ -345,6 +393,6 @@ class Article extends Model
             'openReportsCount' => $this->open_reports_count ?? null,
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
-        ] + ($withBody ? ['body' => $this->body] : []);
+        ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
     }
 }

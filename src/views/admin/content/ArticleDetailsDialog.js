@@ -19,6 +19,7 @@ import { formatDate, localName, pickLang } from 'src/views/admin/billing/format'
 import { ArticleStatusChip, ComplianceChip, complianceValueColors } from './chips'
 import { COMPLIANCE_ITEMS } from './ComplianceDialog'
 import SourcesList from 'src/views/site/sources/SourcesList'
+import ArticleDisclosure from 'src/views/site/disclosure/ArticleDisclosure'
 
 const Row = ({ label, children }) => (
   <Box sx={{ display: 'flex', gap: 2, py: 1, flexWrap: 'wrap' }}>
@@ -83,6 +84,13 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
             <Row label={t('admin.content.field.editorialBadge')}>
               {article.editorialBadge ? t(`admin.content.badge.${article.editorialBadge}`) : t('admin.content.none')}
             </Row>
+            <Row label={t('admin.content.field.nature')}>
+              {article.nature ? t(`admin.content.nature.${article.nature}`) : t('admin.content.none')}
+            </Row>
+            <Row label={t('admin.content.details.aiUse')}>
+              {(article.aiUse || []).map(use => t(`ai.disclosure.use.${use}`)).join(sep) ||
+                t('admin.content.details.noAiUse')}
+            </Row>
             <Row label={t('admin.content.field.classification')}>
               {t(`admin.content.classification.${article.classification}`)}
             </Row>
@@ -111,6 +119,10 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
             {article.publishedAt ? (
               <Row label={t('admin.content.details.publishedAt')}>{formatDate(article.publishedAt, lang)}</Row>
             ) : null}
+            {article.revisedAt ? (
+              <Row label={t('admin.content.details.revisedAt')}>{formatDate(article.revisedAt, lang)}</Row>
+            ) : null}
+            <ArticleDisclosure corrections={article.corrections} sx={{ mt: 4, pt: 4 }} />
             {article.reviewerNameAr || article.reviewerNameEn ? (
               <Typography variant='body2' sx={{ color: 'text.secondary', mt: 1 }}>
                 {t('admin.content.details.reviewedBy', { name: name(article, 'reviewerName') })}

@@ -35,6 +35,8 @@ import VerifiedBadge from 'src/views/site/VerifiedBadge'
 import SourcesList from 'src/views/site/sources/SourcesList'
 import ReliabilityChip from 'src/views/site/repository/ReliabilityChip'
 import SaveButton from 'src/views/site/repository/SaveButton'
+import ReviewedBadge from 'src/views/site/ReviewedBadge'
+import ArticleDisclosure from 'src/views/site/disclosure/ArticleDisclosure'
 
 // ** Utils
 import { formatDate, initialOf, readingMinutes, serifFont, storyDir, ink } from 'src/views/site/storyText'
@@ -170,14 +172,25 @@ const StoryPage = () => {
                 {section}
               </Typography>
             ) : null}
-            {/* The publication data: content type, editorial badge, institutional classification, access level. */}
+            {/* The publication data: editorial review, content type, nature of the text, editorial badge,
+                institutional classification, access level. */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 4 }}>
+              <ReviewedBadge reviewed={story.editoriallyReviewed} />
               {story.kind && story.kind !== 'article' ? (
                 <Chip
                   size='small'
                   color='primary'
                   variant='outlined'
                   label={t(`admin.content.kind.${story.kind}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
+              {story.nature && !(story.nature === 'analysis' && story.kind === 'analysis') ? (
+                <Chip
+                  size='small'
+                  color={story.nature === 'opinion' ? 'warning' : 'secondary'}
+                  variant='outlined'
+                  label={t(`admin.content.nature.${story.nature}`)}
                   sx={{ borderRadius: 99 }}
                 />
               ) : null}
@@ -280,13 +293,16 @@ const StoryPage = () => {
                       ) : (
                         org
                       )}
-                      <VerifiedBadge verified={story.tenantVerified} />
+                      <VerifiedBadge verified={story.tenantVerified} kind='organization' />
                     </Box>
                   ) : null}
                 </Typography>
                 <Typography variant='body2' sx={{ color: 'text.secondary' }}>
                   {t('site.story.minutes', { count: readingMinutes(story.wordCount) })} ·{' '}
                   {formatDate(story.publishedAt, lang)}
+                  {story.revisedAt
+                    ? ` · ${t('site.story.updatedAt', { date: formatDate(story.revisedAt, lang) })}`
+                    : ''}
                 </Typography>
               </Box>
               {story.authorHandle ? (
@@ -331,6 +347,8 @@ const StoryPage = () => {
             <StoryBody body={story.body} language={story.language} />
 
             <SourcesList sources={story.sources} />
+
+            <ArticleDisclosure aiUse={story.aiUse} corrections={story.corrections} />
 
             {story.tags?.length ? (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 12 }}>

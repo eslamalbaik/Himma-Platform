@@ -162,8 +162,8 @@ class ArticlesTest extends TestCase
         $base = "/api/admin/content/articles/{$article->cuid}";
 
         $this->postJson("$base/reject", [])->assertStatus(422)->assertJsonPath('error.code', 'reason_required');
-        $this->postJson("$base/reject", ['reason' => 'يحتاج مصادر'])->assertOk()
-            ->assertJsonPath('data.status', 'rejected')->assertJsonPath('data.reviewNote', 'يحتاج مصادر');
+        $this->postJson("$base/revise", ['reason' => 'يحتاج مصادر'])->assertOk()
+            ->assertJsonPath('data.status', 'revision_required')->assertJsonPath('data.reviewNote', 'يحتاج مصادر');
 
         // Changing the text clears the compliance result, since it no longer describes this text.
         $this->putJson($base, $this->payload(['body' => 'نص معدّل']))->assertOk()->assertJsonPath('data.complianceResult', null);

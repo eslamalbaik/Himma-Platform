@@ -107,7 +107,7 @@ const PersonPage = () => {
                     <Box component={Link} href={`/org/${org.slug}`} sx={{ fontWeight: 600, color: 'inherit' }}>
                       {orgName}
                     </Box>
-                    <VerifiedBadge verified={org.verified} size='1rem' />
+                    <VerifiedBadge verified={org.verified} kind='organization' size='1rem' />
                   </Typography>
                 ) : null}
               </Box>
