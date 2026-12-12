@@ -202,13 +202,23 @@ export const AboutSection = () => {
             mb: { xs: 12, md: 18 }
           }}
         >
-          <BigHeading lead={t('site.home.about.title')} em={t('site.home.about.titleEm')} />
+          <Box>
+            <BigHeading lead={t('site.home.about.title')} em={t('site.home.about.titleEm')} sx={{ mb: 4 }} />
+            <Typography sx={{ fontSize: { xs: '1.2rem', md: '1.4rem' }, fontWeight: 600, color: 'primary.main' }}>
+              {t('site.home.about.tagline')}
+            </Typography>
+          </Box>
           <Box>
             <Typography sx={{ fontSize: { xs: '1.1rem', md: '1.25rem' }, lineHeight: 1.8, color: ink, mb: 4 }}>
               {t('site.home.about.text1')}
             </Typography>
-            <Typography sx={{ fontSize: { xs: '1.05rem', md: '1.15rem' }, lineHeight: 1.8, color: 'text.secondary' }}>
+            <Typography
+              sx={{ fontSize: { xs: '1.1rem', md: '1.2rem' }, fontWeight: 700, lineHeight: 1.8, color: ink, mb: 1 }}
+            >
               {t('site.home.about.text2')}
+            </Typography>
+            <Typography sx={{ fontSize: { xs: '1.05rem', md: '1.15rem' }, lineHeight: 1.8, color: 'text.secondary' }}>
+              {t('site.home.about.motto')}
             </Typography>
           </Box>
         </Box>
@@ -370,9 +380,33 @@ export const CtaBand = () => {
           sx={{ mb: 5, fontSize: { xs: '2.2rem', sm: '3rem', md: '3.75rem' } }}
         />
         <Typography
-          sx={{ fontSize: { xs: '1.1rem', md: '1.2rem' }, color: 'text.secondary', mb: 10, mx: 'auto', maxWidth: 640 }}
+          sx={{
+            fontSize: { xs: '1.2rem', md: '1.4rem' },
+            fontWeight: 600,
+            color: ink,
+            mb: 5,
+            mx: 'auto',
+            maxWidth: 760
+          }}
+        >
+          {t('site.home.cta.subtitle')}
+        </Typography>
+        <Typography
+          sx={{ fontSize: { xs: '1.1rem', md: '1.2rem' }, color: 'text.secondary', mb: 4, mx: 'auto', maxWidth: 760 }}
         >
           {t('site.home.cta.text')}
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: { xs: '1.1rem', md: '1.2rem' },
+            fontWeight: 600,
+            color: ink,
+            mb: 10,
+            mx: 'auto',
+            maxWidth: 760
+          }}
+        >
+          {t('site.home.cta.closing')}
         </Typography>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
           <Button component={Link} href='/join' variant='contained' size='large' sx={{ ...pillSx, px: 8 }}>
