@@ -5,6 +5,7 @@ namespace Tests\Feature\Site;
 use App\Models\Article;
 use App\Models\Comment;
 use App\Models\Issue;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -67,6 +68,51 @@ class MagazineReadTest extends TestCase
 
         $excerpt = $response->json('data.articles.0.excerpt');
         $this->assertSame("فقرة أولى مع رابط.\n\nفقرة ثانية.", $excerpt);
+    }
+
+    public function test_each_issue_article_carries_its_first_quote_as_a_pull_quote(): void
+    {
+        $issue = $this->issue(6);
+        Article::factory()->status('published')->create([
+            'issue_id' => $issue->id,
+            'body' => "فقرة.\n\n> جملة **محورية**\n> على سطرين\n\n> اقتباس ثان",
+            'published_at' => now(),
+        ]);
+        Article::factory()->status('published')->create(['issue_id' => $issue->id, 'body' => 'بلا اقتباس.', 'published_at' => now()->addMinute()]);
+
+        $this->getJson('/api/public/issues/6')->assertOk()
+            ->assertJsonPath('data.articles.0.pullQuote', 'جملة محورية على سطرين')
+            ->assertJsonPath('data.articles.1.pullQuote', null);
+    }
+
+    public function test_an_html_body_gives_a_plain_text_excerpt(): void
+    {
+        $issue = $this->issue(8);
+        Article::factory()->status('published')->create([
+            'issue_id' => $issue->id,
+            'body' => '<p>First <strong>part</strong>.</p><p>Second part.</p>',
+            'published_at' => now(),
+        ]);
+
+        $this->getJson('/api/public/issues/8')->assertOk()
+            ->assertJsonPath('data.articles.0.excerpt', "First part.\n\nSecond part.");
+    }
+
+    public function test_an_issue_article_links_to_the_next_public_article_of_its_issue_and_gives_the_writer_bio(): void
+    {
+        $issue = $this->issue(7);
+        $author = User::factory()->create(['bio_ar' => 'كاتبة وباحثة.', 'bio_en' => 'Writer.']);
+        $first = Article::factory()->status('published')->create(['issue_id' => $issue->id, 'author_id' => $author->id, 'language' => 'ar', 'published_at' => now()->subHours(3)]);
+        Article::factory()->status('published')->create(['issue_id' => $issue->id, 'access_level' => 'organization', 'classification' => 'institutional', 'published_at' => now()->subHours(2)]);
+        $third = Article::factory()->status('published')->create(['issue_id' => $issue->id, 'title' => 'التالي', 'published_at' => now()->subHour()]);
+        $alone = Article::factory()->status('published')->create(['published_at' => now()]);
+
+        $this->getJson("/api/public/articles/{$first->cuid}")->assertOk()
+            ->assertJsonPath('data.authorBio', 'كاتبة وباحثة.')
+            ->assertJsonPath('data.nextInIssue.id', $third->cuid)
+            ->assertJsonPath('data.nextInIssue.title', 'التالي');
+        $this->getJson("/api/public/articles/{$third->cuid}")->assertOk()->assertJsonPath('data.nextInIssue', null);
+        $this->getJson("/api/public/articles/{$alone->cuid}")->assertOk()->assertJsonPath('data.nextInIssue', null);
     }
 
     public function test_a_draft_or_unknown_issue_is_not_found(): void

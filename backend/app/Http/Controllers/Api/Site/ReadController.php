@@ -71,8 +71,14 @@ class ReadController extends Controller
         $viewer = $request->user();
         // The same article in the other language, once that copy is published (its own page decides who reads it).
         $other = $article->counterpart();
+        // The closing card: a few words about the writer (in the article's language first) and the issue's next article.
+        $author = $article->author;
+        $bio = $author ? ($article->language === 'en' ? ($author->bio_en ?: $author->bio_ar) : ($author->bio_ar ?: $author->bio_en)) : null;
+        $next = $article->nextInIssue();
 
         return $this->item($article->toReaderArray(true) + [
+            'authorBio' => $bio ?: null,
+            'nextInIssue' => $next ? ['id' => $next->cuid, 'title' => $next->title, 'coverUrl' => $next->cover_path ? '/storage/'.$next->cover_path : null] : null,
             'isSaved' => $viewer !== null && ArticleBookmark::where('user_id', $viewer->id)->where('article_id', $article->id)->exists(),
             'translation' => $other && $other->status === 'published' ? ['id' => $other->cuid, 'language' => $other->language] : null,
         ]);

@@ -24,9 +24,10 @@ import SiteShell from 'src/views/site/SiteShell'
 import FlipBook from 'src/views/site/magazine/FlipBook'
 import { buildPages } from 'src/views/site/magazine/IssuePages'
 import { IssueComments, IssueFigures } from 'src/views/site/magazine/IssueExtras'
+import ReadingProgress from 'src/views/site/magazine/ReadingProgress'
 
 // ** Utils
-import { serifFont } from 'src/views/site/storyText'
+import { MAROON, displayFont, labelFont } from 'src/views/site/magazine/design'
 
 const IssuePage = () => {
   const { t, i18n } = useTranslation()
@@ -77,13 +78,22 @@ const IssuePage = () => {
       <Box sx={{ maxWidth: 1180, mx: 'auto', width: '100%', px: { xs: 2, sm: 6 }, py: { xs: 6, md: 10 } }}>
         {state === 'ready' ? (
           <>
+            {pages.length ? (
+              <ReadingProgress
+                value={pages.length > 1 ? Math.min(1, cursor / (pages.length - 1)) : 1}
+                label={t('magazine.progress')}
+              />
+            ) : null}
             <Box sx={{ textAlign: 'center', mb: { xs: 5, md: 8 }, px: 3 }}>
-              <Typography variant='body2' sx={{ color: 'primary.main', letterSpacing: 2, mb: 1 }}>
+              <Typography
+                variant='body2'
+                sx={{ fontFamily: labelFont(lang), color: MAROON, fontWeight: 600, letterSpacing: 2, mb: 1 }}
+              >
                 {t('magazine.issue', { number: issue.number })}
               </Typography>
               <Typography
                 component='h1'
-                sx={{ fontFamily: serifFont(lang), fontSize: { xs: '1.9rem', md: '2.6rem' }, fontWeight: 600 }}
+                sx={{ fontFamily: displayFont(lang), fontSize: { xs: '2rem', md: '2.8rem' }, fontWeight: 700 }}
               >
                 {theme || title}
               </Typography>
@@ -113,7 +123,7 @@ const IssuePage = () => {
         ) : null}
         {state === 'missing' || state === 'failed' ? (
           <Box sx={{ textAlign: 'center', py: 16 }}>
-            <Typography sx={{ fontFamily: serifFont(lang), fontSize: '1.8rem', mb: 5 }}>
+            <Typography sx={{ fontFamily: displayFont(lang), fontSize: '1.8rem', mb: 5 }}>
               {t(state === 'missing' ? 'magazine.notFound' : 'magazine.failed')}
             </Typography>
             <Button component={Link} href='/magazine' variant='contained' sx={{ borderRadius: 99 }}>

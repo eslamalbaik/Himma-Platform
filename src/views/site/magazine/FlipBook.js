@@ -106,19 +106,22 @@ const FlipBook = ({ pages, rtl, cursor, onCursor }) => {
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  const clamp = useCallback(value => Math.min(Math.max(value, 0), total - 1), [total])
+  // In two-page mode the cursor is always even: the open spread shows pages cursor - 1 and cursor, so page p is
+  // seen at p + p % 2, and the closed back cover (the last page, an odd one) at `total`.
+  const last = single ? total - 1 : total
+  const clamp = useCallback(value => Math.min(Math.max(value, 0), last), [last])
 
-  // In two-page mode the cursor is always an even page (the right page of the open spread).
   const go = useCallback(
-    target => onCursor(single ? clamp(target) : clamp(target - (target % 2))),
+    target => onCursor(single ? clamp(target) : clamp(target + (target % 2))),
     [clamp, onCursor, single]
   )
   const next = useCallback(() => go(cursor + step), [go, cursor, step])
   const prev = useCallback(() => go(cursor - step), [go, cursor, step])
 
   useEffect(() => {
-    if (!single && cursor % 2) onCursor(cursor - 1)
-  }, [single, cursor, onCursor])
+    if (!single && cursor % 2) onCursor(cursor + 1)
+    else if (single && cursor > total - 1) onCursor(total - 1)
+  }, [single, cursor, onCursor, total])
 
   useEffect(() => {
     const onKey = e => {
@@ -153,7 +156,7 @@ const FlipBook = ({ pages, rtl, cursor, onCursor }) => {
   const flipped = Math.floor(cursor / 2)
 
   // The closed book sits on the spine's far half; shift it to the middle while it is closed.
-  const shift = single ? 0 : cursor === 0 ? (rtl ? W / 2 : -W / 2) : cursor >= total - 1 ? (rtl ? -W / 2 : W / 2) : 0
+  const shift = single ? 0 : cursor === 0 ? (rtl ? W / 2 : -W / 2) : cursor >= total ? (rtl ? -W / 2 : W / 2) : 0
 
   return (
     <Box
@@ -170,7 +173,14 @@ const FlipBook = ({ pages, rtl, cursor, onCursor }) => {
         ref={stage}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        sx={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: H + 24 }}
+        sx={{
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: H + 24,
+          overflowX: 'clip' // the closed book's empty half, shifted aside, must not widen the page
+        }}
       >
         {W ? (
           single ? (
@@ -270,14 +280,14 @@ const FlipBook = ({ pages, rtl, cursor, onCursor }) => {
         <Slider
           size='small'
           min={0}
-          max={total - 1}
+          max={last}
           step={step}
           value={cursor}
           onChange={(e, value) => go(value)}
           aria-label={t('magazine.slider')}
           sx={{ direction: rtl ? 'rtl' : 'ltr', color: 'primary.main' }}
         />
-        <IconButton aria-label={t('magazine.next')} onClick={next} disabled={cursor >= total - 1} color='inherit'>
+        <IconButton aria-label={t('magazine.next')} onClick={next} disabled={cursor >= last} color='inherit'>
           <Arrow flip={rtl} />
         </IconButton>
         <IconButton aria-label={t(full ? 'magazine.exitFull' : 'magazine.full')} onClick={toggleFull} color='inherit'>
@@ -300,7 +310,7 @@ const FlipBook = ({ pages, rtl, cursor, onCursor }) => {
         </IconButton>
       </Box>
       <Typography variant='body2' sx={{ textAlign: 'center', mt: 1, color: full ? 'grey.400' : 'text.secondary' }}>
-        {t('magazine.page', { n: cursor + 1, total })} · {t('magazine.hint')}
+        {t('magazine.page', { n: Math.min(cursor + 1, total), total })} · {t('magazine.hint')}
       </Typography>
     </Box>
   )

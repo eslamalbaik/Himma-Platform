@@ -159,6 +159,22 @@ Hinnah ships in two languages. Any code you add or change must work in both:
     (`GET /api/public/issues/{n}/pdf`, `auth.api`), guests see a sign-in button. "Subscribed" here means a signed-in
     account. UI `src/views/site/magazine/IssueExtras.js`, columns in `/admin/magazine/issues`. Texts `magazine.figures|
     pdf|comments.*`, `admin.magazine.issues.*`.
+- **Magazine design system (owner's guide "HINNA Editorial Design System", 2026-12-12):** tokens in
+  `src/views/site/magazine/design.js`: maroon `#6B0F26` (headlines, drop caps, progress bar), gold `#C5A059` (pull
+  quotes, contents numbers, rules), charcoal `#1A1A1A` (text), white; headlines Amiri / Playfair Display, text Noto
+  Naskh Arabic / Source Serif 4 (`_document.js`); `maroonInk` lightens maroon in night mode. The issue book
+  (`IssuePages.js`, pages on a 12-column grid): white cover with the logo, issue number and date at the top, one
+  picture and one maroon headline with cover lines; contents in two columns (sections | titles, summaries, gold page
+  numbers that turn to the page); a spread per feature (picture on the top half, headline, standfirst | 8 columns of
+  text with a drop cap and a 4-column margin for the writer and the `pullQuote`, the first "> " quote, from
+  `GET /api/public/issues/{n}`); pieces under 400 words (two or more, never the first) as 3-column cards; every inner
+  page has the footer (logo, section, page number). In two-page view the open spread shows pages cursor-1 and cursor,
+  and the closed back cover is cursor = total (`FlipBook.js`). The article page `/stories/{id}`: 8 + 4 columns from
+  `lg` (margin: writer and the first quote), one column below; maroon top progress bar (`ReadingProgress`), reading
+  tools (text size kept in `localStorage`, day/night = the site's mode: `ReaderTools`), drop cap and gold pull quotes
+  (`StoryBody`), and a closing card (`ClosingCard`: `authorBio`, follow, `nextInIssue` from
+  `GET /api/public/articles/{id}`). Arabic drop caps use zero-width joiners (`splitDropCap`). Texts
+  `magazine.snapshots|otherSection|progress`, `site.story.reader|closing.*`.
   - **Knowledge Repository – Articles** (مستودع المعرفة / المستودع المعرفي للمقالات) replaces the word "library" on the
     site and in the menu; it stays at `/library` (`src/pages/library/index.js`, tabs `?tab=articles|saved|books`; the
     books and references tab is the old library, `LibraryBooks.js`). `App\Http\Controllers\Api\Site\RepositoryController`:

@@ -27,7 +27,8 @@ import SiteShell from 'src/views/site/SiteShell'
 import StoryList from 'src/views/site/StoryList'
 
 // ** Utils
-import { formatDate, serifFont } from 'src/views/site/storyText'
+import { formatDate } from 'src/views/site/storyText'
+import { MAROON, GOLD, CHARCOAL, WHITE, RULE, displayFont, labelFont } from 'src/views/site/magazine/design'
 
 // The tabs beside the issues: the address's `tab` and the article kind it lists. Texts: magazine.tabs.<tab>,
 // magazine.<tab>.intro and magazine.<tab>.empty.
@@ -48,58 +49,66 @@ const IssueCard = ({ issue, lang, t }) => {
         '&:hover .cover': { transform: 'translateY(-6px) rotate(-.6deg)', boxShadow: '0 26px 46px rgba(0,0,0,.34)' }
       }}
     >
+      {/* A small copy of the issue's cover (design.js): the logo and issue line, the picture, the maroon headline. */}
       <Box
         className='cover'
         sx={{
           position: 'relative',
           aspectRatio: '560 / 784',
           overflow: 'hidden',
-          borderRadius: '3px 8px 8px 3px',
-          bgcolor: '#2a1520',
-          boxShadow: '0 14px 30px rgba(0,0,0,.26)',
-          transition: 'transform .25s ease, box-shadow .25s ease'
+          borderRadius: '2px 6px 6px 2px',
+          bgcolor: WHITE,
+          border: `1px solid ${RULE}`,
+          boxShadow: '0 14px 30px rgba(0,0,0,.18)',
+          transition: 'transform .25s ease, box-shadow .25s ease',
+          display: 'flex',
+          flexDirection: 'column'
         }}
       >
-        {issue.coverUrl ? (
+        <Box sx={{ textAlign: 'center', pt: '6%', px: '7%' }}>
+          <Box component='img' src='/images/logos/hinnah-logo.png' alt='' sx={{ height: { xs: 34, md: 44 } }} />
           <Box
-            component='img'
-            src={issue.coverUrl}
-            alt=''
-            sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        ) : null}
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(180deg, rgba(20,8,14,.55) 0%, rgba(20,8,14,0) 35%, rgba(20,8,14,.85) 100%)'
-          }}
-        />
-        <Box sx={{ position: 'absolute', top: 16, insetInline: 18, color: '#fff', fontFamily: serifFont(lang) }}>
-          <Typography sx={{ fontFamily: 'inherit', fontSize: '1.5rem', lineHeight: 1, color: 'inherit' }}>
-            {t('magazine.masthead')}
-          </Typography>
+            sx={{
+              mt: 1,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              fontFamily: labelFont(lang),
+              fontSize: { xs: '0.62rem', md: '0.7rem' },
+              color: CHARCOAL
+            }}
+          >
+            <Box sx={{ flex: 1, height: '1px', bgcolor: GOLD }} />
+            <Box component='span' sx={{ color: MAROON, fontWeight: 700 }}>
+              {t('magazine.issue', { number: issue.number })}
+            </Box>
+            <Box sx={{ flex: 1, height: '1px', bgcolor: GOLD }} />
+          </Box>
         </Box>
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 14,
-            insetInlineEnd: 14,
-            width: 46,
-            height: 46,
-            borderRadius: '50%',
-            bgcolor: '#8a1d2e',
-            color: '#fff',
-            display: 'grid',
-            placeItems: 'center',
-            fontWeight: 700,
-            fontSize: '1.2rem'
-          }}
-        >
-          {issue.number}
+        <Box sx={{ position: 'relative', flex: 1, mt: '5%', bgcolor: '#2a1520' }}>
+          {issue.coverUrl ? (
+            <Box
+              component='img'
+              src={issue.coverUrl}
+              alt=''
+              sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          ) : null}
         </Box>
-        <Box sx={{ position: 'absolute', bottom: 18, insetInline: 18, color: '#fff' }}>
-          <Typography sx={{ fontFamily: serifFont(lang), fontSize: '1.25rem', lineHeight: 1.4, color: 'inherit' }}>
+        <Box sx={{ px: '7%', py: '7%', textAlign: 'center' }}>
+          <Typography
+            sx={{
+              fontFamily: displayFont(lang),
+              fontWeight: 700,
+              fontSize: { xs: '1rem', md: '1.2rem' },
+              lineHeight: 1.3,
+              color: MAROON,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden'
+            }}
+          >
             {theme || title}
           </Typography>
         </Box>
@@ -109,7 +118,7 @@ const IssueCard = ({ issue, lang, t }) => {
             insetBlock: 0,
             insetInlineStart: 0,
             width: 10,
-            background: 'linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,0))'
+            background: 'linear-gradient(90deg, rgba(0,0,0,.18), rgba(0,0,0,0))'
           }}
         />
       </Box>
@@ -154,7 +163,12 @@ const MagazinePage = () => {
       <Box sx={{ maxWidth: 1080, mx: 'auto', width: '100%', px: { xs: 4, sm: 6 }, py: { xs: 8, md: 12 } }}>
         <Typography
           component='h1'
-          sx={{ fontFamily: serifFont(lang), fontSize: { xs: '2.1rem', md: '3rem' }, fontWeight: 600 }}
+          sx={{
+            fontFamily: displayFont(lang),
+            fontSize: { xs: '2.2rem', md: '3.1rem' },
+            fontWeight: 700,
+            color: MAROON
+          }}
         >
           {t('magazine.title')}
         </Typography>

@@ -46,6 +46,7 @@ class MagazineReadController extends Controller
             'canDownload' => $issue->pdf_path !== null && $request->user() !== null,
             'articles' => $articles->map(fn (Article $article) => $article->toReaderArray() + [
                 'excerpt' => $article->excerpt(),
+                'pullQuote' => $article->pullQuote(),
             ])->values(),
         ]);
     }

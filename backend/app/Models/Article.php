@@ -286,7 +286,12 @@ class Article extends Model
     // The first lines of the text without headings, quotes, pictures and videos: what a magazine page shows.
     public function excerpt(int $limit = 420): string
     {
-        $lines = preg_split('/\n+/u', (string) $this->body, -1, PREG_SPLIT_NO_EMPTY);
+        $body = (string) $this->body;
+        // An older body written as HTML: its paragraphs become blank-line blocks and its tags go.
+        if (preg_match('#<(p|br|div|h[1-6]|ul|ol|li)\b[^>]*>#i', $body)) {
+            $body = strip_tags(preg_replace('#</(p|div|h[1-6]|li)>|<br\s*/?>#i', "\n\n", $body));
+        }
+        $lines = preg_split('/\n+/u', $body, -1, PREG_SPLIT_NO_EMPTY);
         $text = collect($lines)
             ->map(fn ($line) => trim($line))
             ->reject(fn ($line) => $line === '' || preg_match('/^(#|>|!\[|@\[video\])/u', $line))
@@ -294,6 +299,35 @@ class Article extends Model
         $text = preg_replace('/\*\*?|\[([^\]]*)\]\([^)]*\)/u', '$1', $text);
 
         return Str::limit($text, $limit, '…');
+    }
+
+    // The first quote of the text ("> " block) as plain text: the magazine page sets it as a pull quote in its margin.
+    public function pullQuote(int $limit = 200): ?string
+    {
+        foreach (preg_split('/\n\s*\n/u', str_replace("\r\n", "\n", (string) $this->body)) as $block) {
+            $block = trim($block);
+            if (str_starts_with($block, '>')) {
+                $text = trim(preg_replace('/^>\s?/mu', '', $block));
+                $text = preg_replace('/\*\*?|\[([^\]]*)\]\([^)]*\)/u', '$1', $text);
+
+                return $text === '' ? null : Str::limit(preg_replace('/\s+/u', ' ', $text), $limit, '…');
+            }
+        }
+
+        return null;
+    }
+
+    // The next article of the same issue that everyone may read, in the issue's order (the closing card's link).
+    public function nextInIssue(): ?self
+    {
+        if (! $this->issue_id || ! $this->published_at) {
+            return null;
+        }
+
+        return self::readable()->where('issue_id', $this->issue_id)
+            ->where(fn ($q) => $q->where('published_at', '>', $this->published_at)
+                ->orWhere(fn ($q) => $q->where('published_at', $this->published_at)->where('id', '>', $this->id)))
+            ->orderBy('published_at')->orderBy('id')->first();
     }
 
     // How much readers can rely on a published article (knowledge repository, owner's request 2026-12-08): one
