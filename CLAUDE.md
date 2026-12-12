@@ -177,8 +177,13 @@ Hinnah ships in two languages. Any code you add or change must work in both:
     question); the answer keeps only article ids it was given. Texts `repository.*`, `library.*`.
 - **AI Center (مركز الذكاء الاصطناعي، 2026-12-05):** REQUIREMENTS.md §8 and §11.2 on Google Gemini
   (`App\Ai\Gemini`: `generateContent` with a JSON schema; key `GEMINI_API_KEY` in `backend/.env` only, never in git
-  or docs; `config('services.gemini')`). `App\Ai\AiAssistant` holds ten tasks, each one prompt and one schema, answered
-  in the community's language: writer tasks `titles|improve|summary|tags|questions|quiz|precheck` (members may use them)
+  or docs; `config('services.gemini')`). `App\Ai\AiAssistant` holds thirteen tasks, each one prompt and one schema, answered
+  in the community's language: writer tasks `titles|improve|summary|tags|questions|quiz|worksheet|precheck|review|rights`
+  (members may use them; added 2026-12-12: `worksheet` = the educational assistant's objectives, activities and worksheet
+  with answers, `review` = the content reviewer's repetition, contradiction and error findings, `rights` = the rights
+  reviewer: quotes and their sources by the model, plus text similarity measured on the server by `App\Ai\Similarity`
+  (five-word runs against the community's last 500 published open/registered articles, never the article itself; 30 %
+  makes the result at least `warn`, 60 % `fail`). AI Center tabs: writer, education, check)
   and editor tasks `compliance|editor_report|issue_draft` (the issue draft reads the community's articles published in the
   last 30 days that are open to everyone, `access_level = open`, and keeps only ids it was given). AI only suggests: nothing changes an article. Reading time is computed,
   and the audio version (AI-W-06) is the browser's speech synthesis (`src/views/ai/ListenButton.js`), nothing sent.

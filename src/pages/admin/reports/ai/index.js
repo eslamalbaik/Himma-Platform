@@ -44,7 +44,10 @@ const TASKS = [
   'tags',
   'questions',
   'quiz',
+  'worksheet',
   'precheck',
+  'review',
+  'rights',
   'compliance',
   'editor_report',
   'issue_draft'

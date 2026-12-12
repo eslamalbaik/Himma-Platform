@@ -38,8 +38,9 @@ import useAiRun from 'src/views/ai/useAiRun'
 
 // The groups of §8.8 and the tasks in each (App\Ai\AiAssistant::TASKS).
 const GROUPS = [
-  { key: 'writer', tasks: ['titles', 'improve', 'summary', 'tags', 'questions', 'quiz'] },
-  { key: 'check', tasks: ['precheck', 'editor_report'] },
+  { key: 'writer', tasks: ['titles', 'improve', 'summary', 'tags'] },
+  { key: 'education', tasks: ['questions', 'quiz', 'worksheet'] },
+  { key: 'check', tasks: ['precheck', 'review', 'rights', 'editor_report'] },
   { key: 'compliance', tasks: ['compliance'] },
   { key: 'audio', tasks: [] },
   { key: 'issue', tasks: ['issue_draft'] },

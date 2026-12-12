@@ -14,9 +14,11 @@ use App\Models\User;
 // changes an article, it only suggests. Every run, answered or failed, is kept in `ai_usages` (AI-P-02).
 class AiAssistant
 {
-    // The writer's assistant (§8.1), the quiz (§11.2) and the pre-review check (§8.2). Members may use these
-    // from their editor too.
-    public const WRITER_TASKS = ['titles', 'improve', 'summary', 'tags', 'questions', 'quiz', 'precheck'];
+    // The writer's assistant (§8.1), the quiz (§11.2) and the pre-review check (§8.2), then the owner's additions of
+    // 2026-12-12: the educational assistant's activities and worksheet, the content reviewer (repetition,
+    // contradiction, errors) and the rights reviewer (quotes, sources and real text similarity). Members may use
+    // these from their editor too.
+    public const WRITER_TASKS = ['titles', 'improve', 'summary', 'tags', 'questions', 'quiz', 'worksheet', 'precheck', 'review', 'rights'];
 
     // For editors in the dashboard: compliance detection (§8.3), the smart editor's report (§8.4) and the
     // monthly issue draft (§8.5).
@@ -42,6 +44,21 @@ class AiAssistant
     ];
 
     public const PRECHECK_RESULTS = ['ready', 'human_review', 'needs_changes'];
+
+    // The content reviewer's findings and overall result.
+    public const REVIEW_TYPES = ['repetition', 'contradiction', 'error'];
+
+    public const REVIEW_RESULTS = ['clean', 'minor', 'major'];
+
+    // The rights reviewer's result; a text largely found in another article is at least a warning.
+    public const RIGHTS_RESULTS = ['pass', 'warn', 'fail'];
+
+    public const RIGHTS_WARN_PERCENT = 30;
+
+    public const RIGHTS_FAIL_PERCENT = 60;
+
+    // The kinds of worksheet question.
+    public const WORKSHEET_TYPES = ['fill_blank', 'true_false', 'short_answer'];
 
     public const CONTENT_TYPES = ['news', 'opinion', 'research', 'advertisement', 'other'];
 
@@ -110,6 +127,11 @@ class AiAssistant
         $limit = (int) $settings['dailyLimit'];
         if ($limit > 0 && AiUsage::where('user_id', $user->id)->where('created_at', '>=', now()->startOfDay())->count() >= $limit) {
             throw new AiException('ai_limit_reached', 429);
+        }
+
+        // The rights reviewer compares the text with published articles here, not in the model.
+        if ($task === 'rights') {
+            $input['matches'] = Similarity::matches($input['body'], $input['language'], [$input['article']?->id]);
         }
 
         [$prompt, $schema] = self::prompt($task, $input);
@@ -263,6 +285,64 @@ class AiAssistant
                     'summary' => ['type' => 'STRING'],
                 ]),
             ],
+            'worksheet' => [
+                'Prepare teaching material from this article for a teacher: the learners it suits (age or school level), '
+                .'three or four learning objectives, two or three classroom activities (each with a title, numbered steps, '
+                .'the minutes it takes and the materials needed), and a worksheet of six to eight questions mixing '
+                .'fill_blank (a sentence with a blank shown as ____), true_false and short_answer, each with its answer. '
+                ."Base everything on the article.\n\n$text",
+                self::object([
+                    'level' => ['type' => 'STRING'],
+                    'objectives' => self::strings('Learning objectives', 4),
+                    'activities' => ['type' => 'ARRAY', 'items' => self::object([
+                        'title' => ['type' => 'STRING'],
+                        'steps' => self::strings('Numbered steps', 6),
+                        'minutes' => ['type' => 'INTEGER'],
+                        'materials' => ['type' => 'STRING'],
+                    ])],
+                    'questions' => ['type' => 'ARRAY', 'items' => self::object([
+                        'type' => self::enum(self::WORKSHEET_TYPES),
+                        'question' => ['type' => 'STRING'],
+                        'answer' => ['type' => 'STRING'],
+                    ])],
+                ]),
+            ],
+            'review' => [
+                'Review this text as a careful content editor and list what needs fixing: repetition (sentences, ideas or '
+                .'paragraphs said again without need), contradiction (two statements of the text that cannot both be true: '
+                .'quote both in the excerpt) and error (spelling, grammar, wrong word, figures, dates or names that do not '
+                .'agree, or a statement that is plainly wrong). For each finding give its type, the excerpt copied from the '
+                .'text, why it is a problem and a suggested fix. Do not report matters of taste. Then the overall result: '
+                ."clean (nothing to fix), minor or major, and a one-sentence summary.\n\n$text",
+                self::object([
+                    'findings' => ['type' => 'ARRAY', 'items' => self::object([
+                        'type' => self::enum(self::REVIEW_TYPES),
+                        'excerpt' => ['type' => 'STRING'],
+                        'explanation' => ['type' => 'STRING'],
+                        'suggestion' => ['type' => 'STRING'],
+                    ])],
+                    'result' => self::enum(self::REVIEW_RESULTS),
+                    'summary' => ['type' => 'STRING'],
+                ]),
+            ],
+            'rights' => [
+                'Check the quotations and borrowed material of this text. List every quotation (words between quotation '
+                .'marks such as « » or " ", or a line starting with "> "): a short part of the quote, whether the text says '
+                .'who said it or where it comes from, that source as named, and a note. Then list passages that read as '
+                .'taken from another work without saying so. Then the overall result: pass, warn or fail, and a one-sentence '
+                ."summary. The sources the writer listed:\n".self::sourcesList($input)."\n\n$text",
+                self::object([
+                    'quotes' => ['type' => 'ARRAY', 'items' => self::object([
+                        'quote' => ['type' => 'STRING'],
+                        'attributed' => ['type' => 'BOOLEAN'],
+                        'source' => ['type' => 'STRING'],
+                        'note' => ['type' => 'STRING'],
+                    ])],
+                    'unattributed' => self::strings('Passages that read as borrowed without a source', 8),
+                    'result' => self::enum(self::RIGHTS_RESULTS),
+                    'summary' => ['type' => 'STRING'],
+                ]),
+            ],
             'compliance' => [
                 'Media compliance check of this text: its content type (news, opinion, research, advertisement or other), '
                 .'whether it looks sponsored and why, statements that need a source, personal names and personal data it '
@@ -329,6 +409,14 @@ class AiAssistant
         };
     }
 
+    private static function sourcesList(array $input): string
+    {
+        $sources = collect($input['article']?->sources ?? [])
+            ->map(fn ($source) => trim(($source['title'] ?? '').' '.($source['url'] ?? '')))->filter();
+
+        return $sources->isEmpty() ? '(none)' : $sources->map(fn ($line) => "- $line")->implode("\n");
+    }
+
     private static function sectionNames(string $language): array
     {
         return MagazineSection::where('is_active', true)->orderBy('sort_order')
@@ -381,6 +469,42 @@ class AiAssistant
                 $data['items'] = collect($data['items'] ?? [])
                     ->filter(fn ($i) => in_array($i['item'] ?? null, self::PRECHECK_ITEMS, true))->unique('item')
                     ->sortBy(fn ($i) => array_search($i['item'], self::PRECHECK_ITEMS, true))->values()->all();
+                break;
+            case 'worksheet':
+                $data['objectives'] = $list($data['objectives'] ?? []);
+                $data['activities'] = collect($data['activities'] ?? [])->filter(fn ($a) => is_string($a['title'] ?? null))
+                    ->map(fn ($a) => [
+                        'title' => trim($a['title']),
+                        'steps' => $list($a['steps'] ?? []),
+                        'minutes' => max(0, (int) ($a['minutes'] ?? 0)),
+                        'materials' => trim((string) ($a['materials'] ?? '')),
+                    ])->values()->all();
+                $data['questions'] = collect($data['questions'] ?? [])
+                    ->filter(fn ($q) => in_array($q['type'] ?? null, self::WORKSHEET_TYPES, true) && is_string($q['question'] ?? null))
+                    ->values()->all();
+                break;
+            case 'review':
+                $data['findings'] = collect($data['findings'] ?? [])
+                    ->filter(fn ($f) => in_array($f['type'] ?? null, self::REVIEW_TYPES, true))->values()->all();
+                $data['result'] = in_array($data['result'] ?? null, self::REVIEW_RESULTS, true)
+                    ? $data['result'] : ($data['findings'] ? 'minor' : 'clean');
+                break;
+            case 'rights':
+                $data['quotes'] = collect($data['quotes'] ?? [])->filter(fn ($q) => is_string($q['quote'] ?? null))
+                    ->map(fn ($q) => [
+                        'quote' => trim($q['quote']),
+                        'attributed' => (bool) ($q['attributed'] ?? false),
+                        'source' => trim((string) ($q['source'] ?? '')),
+                        'note' => trim((string) ($q['note'] ?? '')),
+                    ])->values()->all();
+                $data['unattributed'] = $list($data['unattributed'] ?? []);
+                $data['matches'] = $input['matches'];
+                // The measured similarity can only make the result stricter than the model's reading.
+                $rank = array_flip(self::RIGHTS_RESULTS);
+                $result = in_array($data['result'] ?? null, self::RIGHTS_RESULTS, true) ? $data['result'] : 'warn';
+                $top = $input['matches'][0]['percent'] ?? 0;
+                $measured = $top >= self::RIGHTS_FAIL_PERCENT ? 'fail' : ($top >= self::RIGHTS_WARN_PERCENT ? 'warn' : 'pass');
+                $data['result'] = $rank[$measured] > $rank[$result] ? $measured : $result;
                 break;
             case 'editor_report':
                 $data['score'] = max(0, min(100, (int) ($data['score'] ?? 0)));

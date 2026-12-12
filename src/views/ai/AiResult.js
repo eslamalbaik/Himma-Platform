@@ -54,6 +54,32 @@ const Actions = ({ text, field, value, onApply, t }) => (
 
 const STATUS_COLOR = { pass: 'success', warn: 'warning', fail: 'error' }
 const RESULT_SEVERITY = { ready: 'success', human_review: 'warning', needs_changes: 'error' }
+const REVIEW_SEVERITY = { clean: 'success', minor: 'warning', major: 'error' }
+const RIGHTS_SEVERITY = { pass: 'success', warn: 'warning', fail: 'error' }
+const FINDING_COLOR = { repetition: 'info', contradiction: 'error', error: 'warning' }
+
+// The worksheet as plain text a teacher can paste into a document: objectives, activities, questions, then the
+// answers on their own.
+const worksheetText = (result, t) =>
+  [
+    `${t('ai.result.level')}: ${result.level}`,
+    '',
+    t('ai.result.objectives'),
+    ...(result.objectives || []).map(o => `- ${o}`),
+    '',
+    t('ai.result.activities'),
+    ...(result.activities || []).flatMap(a => [
+      `${a.title}${a.minutes ? ` (${t('ai.result.minutes', { count: a.minutes })})` : ''}`,
+      ...a.steps.map((s, i) => `  ${i + 1}. ${s}`),
+      ...(a.materials ? [`  ${t('ai.result.materials')}: ${a.materials}`] : [])
+    ]),
+    '',
+    t('ai.result.worksheet'),
+    ...(result.questions || []).map((q, i) => `${i + 1}. ${q.question}`),
+    '',
+    t('ai.result.answers'),
+    ...(result.questions || []).map((q, i) => `${i + 1}. ${q.answer}`)
+  ].join('\n')
 
 const AiResult = ({ answer, onApply }) => {
   const { t } = useTranslation()
@@ -194,6 +220,156 @@ const AiResult = ({ answer, onApply }) => {
                 </Box>
               </Box>
             ))}
+          </>
+        )
+      case 'worksheet':
+        return (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+              <Chip color='primary' label={`${t('ai.result.level')}: ${result.level}`} />
+              <Button size='small' onClick={() => copy(worksheetText(result, t), t)}>
+                {t('ai.copy')}
+              </Button>
+            </Box>
+            <Heading>{t('ai.result.objectives')}</Heading>
+            <List items={result.objectives} t={t} />
+            <Heading>{t('ai.result.activities')}</Heading>
+            {(result.activities || []).map((activity, i) => (
+              <Box key={i} sx={{ mb: 3, p: 3, borderRadius: 1, bgcolor: 'action.hover' }}>
+                <Typography sx={{ fontWeight: 600 }}>
+                  {activity.title}
+                  {activity.minutes ? (
+                    <Typography
+                      component='span'
+                      variant='caption'
+                      sx={{ color: 'text.secondary', marginInlineStart: 2 }}
+                    >
+                      {t('ai.result.minutes', { count: activity.minutes })}
+                    </Typography>
+                  ) : null}
+                </Typography>
+                <Box component='ol' sx={{ m: 0, mt: 1, paddingInlineStart: '20px' }}>
+                  {activity.steps.map((step, j) => (
+                    <Typography component='li' variant='body2' key={j}>
+                      {step}
+                    </Typography>
+                  ))}
+                </Box>
+                {activity.materials ? (
+                  <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                    {t('ai.result.materials')}: {activity.materials}
+                  </Typography>
+                ) : null}
+              </Box>
+            ))}
+            <Heading>{t('ai.result.worksheet')}</Heading>
+            {(result.questions || []).map((q, i) => (
+              <Box key={i} sx={{ mb: 2.5 }}>
+                <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                  {i + 1}. {q.question}
+                  <Typography component='span' variant='caption' sx={{ color: 'text.secondary', marginInlineStart: 2 }}>
+                    ({t(`ai.worksheet.type.${q.type}`)})
+                  </Typography>
+                </Typography>
+                <Typography variant='caption' sx={{ color: 'success.main', paddingInlineStart: '16px' }}>
+                  {t('ai.result.answer')}: {q.answer}
+                </Typography>
+              </Box>
+            ))}
+          </>
+        )
+      case 'review':
+        return (
+          <>
+            <Alert severity={REVIEW_SEVERITY[result.result] || 'info'} sx={{ mb: 3 }}>
+              <Typography sx={{ fontWeight: 600 }}>{t(`ai.review.result.${result.result}`)}</Typography>
+              <Typography variant='body2'>{result.summary}</Typography>
+            </Alert>
+            {(result.findings || []).map((finding, i) => (
+              <Box key={i} sx={{ display: 'flex', gap: 3, py: 2, borderBottom: 1, borderColor: 'divider' }}>
+                <Chip
+                  size='small'
+                  color={FINDING_COLOR[finding.type] || 'default'}
+                  label={t(`ai.review.type.${finding.type}`)}
+                  sx={{ minWidth: 90 }}
+                />
+                <Box sx={{ flex: 1 }}>
+                  <Typography variant='body2' sx={{ fontStyle: 'italic', mb: 0.5 }}>
+                    «{finding.excerpt}»
+                  </Typography>
+                  <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                    {finding.explanation}
+                  </Typography>
+                  {finding.suggestion ? (
+                    <Typography variant='body2' sx={{ color: 'success.main' }}>
+                      {t('ai.result.suggestion')}: {finding.suggestion}
+                    </Typography>
+                  ) : null}
+                </Box>
+              </Box>
+            ))}
+          </>
+        )
+      case 'rights':
+        return (
+          <>
+            <Alert severity={RIGHTS_SEVERITY[result.result] || 'info'} sx={{ mb: 3 }}>
+              <Typography sx={{ fontWeight: 600 }}>{t(`ai.rights.result.${result.result}`)}</Typography>
+              <Typography variant='body2'>{result.summary}</Typography>
+            </Alert>
+            <Heading>{t('ai.result.similarity')}</Heading>
+            {(result.matches || []).length ? (
+              result.matches.map(match => (
+                <Box key={match.id} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Chip
+                      size='small'
+                      color={match.percent >= 60 ? 'error' : match.percent >= 30 ? 'warning' : 'default'}
+                      label={`${match.percent}%`}
+                    />
+                    <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      {match.title}
+                    </Typography>
+                  </Box>
+                  {match.excerpt ? (
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                      «{match.excerpt}»
+                    </Typography>
+                  ) : null}
+                </Box>
+              ))
+            ) : (
+              <Typography variant='body2' sx={{ color: 'success.main' }}>
+                {t('ai.result.noSimilarity')}
+              </Typography>
+            )}
+            <Heading>{t('ai.result.quotes')}</Heading>
+            {(result.quotes || []).length ? (
+              result.quotes.map((q, i) => (
+                <Box key={i} sx={{ display: 'flex', gap: 3, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                  <Chip
+                    size='small'
+                    color={q.attributed ? 'success' : 'warning'}
+                    label={t(q.attributed ? 'ai.result.attributed' : 'ai.result.notAttributed')}
+                    sx={{ minWidth: 90 }}
+                  />
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant='body2' sx={{ fontStyle: 'italic' }}>
+                      «{q.quote}»
+                    </Typography>
+                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                      {[q.source, q.note].filter(Boolean).join(' · ')}
+                    </Typography>
+                  </Box>
+                </Box>
+              ))
+            ) : (
+              <Typography variant='body2' sx={{ color: 'text.disabled' }}>
+                {t('ai.none')}
+              </Typography>
+            )}
+            <Heading>{t('ai.result.unattributed')}</Heading>
+            <List items={result.unattributed} t={t} />
           </>
         )
       case 'compliance':

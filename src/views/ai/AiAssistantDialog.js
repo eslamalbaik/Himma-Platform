@@ -26,7 +26,18 @@ import ListenButton from 'src/views/ai/ListenButton'
 import useAiRun from 'src/views/ai/useAiRun'
 
 // Same as App\Ai\AiAssistant::WRITER_TASKS.
-export const WRITER_TASKS = ['titles', 'improve', 'summary', 'tags', 'questions', 'quiz', 'precheck']
+export const WRITER_TASKS = [
+  'titles',
+  'improve',
+  'summary',
+  'tags',
+  'questions',
+  'quiz',
+  'worksheet',
+  'precheck',
+  'review',
+  'rights'
+]
 
 const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
   const { t } = useTranslation()
@@ -63,7 +74,7 @@ const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
                   color={answer?.task === task || running === task ? 'primary' : 'default'}
                   variant={answer?.task === task ? 'filled' : 'outlined'}
                   disabled={Boolean(running)}
-                  onClick={() => run(task, { title: story.title, body: story.body })}
+                  onClick={() => run(task, { articleId: story.id || undefined, title: story.title, body: story.body })}
                 />
               ))}
               <ListenButton text={text} language={story.language} size='small' sx={{ borderRadius: 99 }} />
