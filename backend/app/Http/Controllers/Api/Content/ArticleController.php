@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Content;
 
+use App\Ai\AiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Content\ArticleFormRequest;
 use App\Http\Requests\Content\ComplianceFormRequest;
@@ -10,6 +11,7 @@ use App\Http\Requests\Content\ReasonFormRequest;
 use App\Models\Article;
 use App\Models\ArticleVersion;
 use App\Models\MagazineSection;
+use App\Support\ArticleTranslation;
 use App\Support\Audit;
 use App\Support\Community;
 use Illuminate\Http\Request;
@@ -29,7 +31,7 @@ class ArticleController extends Controller
 
     public function index(Request $request)
     {
-        $query = Article::with(['section', 'issue', 'tenant', 'tags', 'reviewer'])
+        $query = Article::with(['section', 'issue', 'tenant', 'tags', 'reviewer', 'translatedFrom', 'translation'])
             ->withCount(['reports as open_reports_count' => fn ($q) => $q->where('status', 'open')]);
         Community::scope($query, $request, 'language');
 
@@ -212,6 +214,29 @@ class ArticleController extends Controller
         }
 
         return $this->transition($request, $article, 'publish', ['revised_at' => now(), 'corrections' => $corrections ?: null], ['updateNote' => $note]);
+    }
+
+    // The multilingual assistant: a draft of this published article in the other community, translated by AI, for
+    // that community's editors to review (App\Support\ArticleTranslation). Staff limited to one community cannot
+    // reach the copy, so they cannot make one.
+    public function translate(Request $request, Article $article)
+    {
+        if ($request->user()->community !== null) {
+            return $this->error('translation_other_community', 403);
+        }
+        if ($refusal = ArticleTranslation::refusal($article)) {
+            return $this->error(...$refusal);
+        }
+
+        try {
+            $copy = ArticleTranslation::create($request, $request->user(), $article, 'admin');
+        } catch (AiException $e) {
+            ArticleTranslation::auditFailure($request, $request->user(), $article, $e->errorCode);
+
+            return $this->error($e->errorCode, $e->status);
+        }
+
+        return $this->item($copy->fresh(['section', 'issue', 'tenant', 'tags', 'translatedFrom'])->toPublicArray(true), 201);
     }
 
     // Withdrawal after publication (GOV-02) keeps the article and its reason on record.

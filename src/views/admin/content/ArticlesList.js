@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next'
 import CustomTextField from 'src/@core/components/mui/text-field'
 import Icon from 'src/@core/components/icon'
 import { AbilityContext } from 'src/layouts/components/acl/Can'
+import { useAuth } from 'src/hooks/useAuth'
 import useApiList from 'src/hooks/useApiList'
 import useApiOptions from 'src/hooks/useApiOptions'
 import DataTable from 'src/views/admin/billing/DataTable'
@@ -59,6 +60,15 @@ const ACTIONS = [
   { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['approved'], confirm: true },
   { key: 'withdraw', icon: 'tabler:eye-off', ability: 'manage', when: ['published'], reason: true },
   { key: 'restore', icon: 'tabler:arrow-back-up', ability: 'manage', when: ['withdrawn'], confirm: true },
+  // AI translates a published article into a draft of the other community (none yet, staff of both communities).
+  {
+    key: 'translate',
+    icon: 'tabler:language',
+    ability: 'create',
+    when: ['published'],
+    confirm: true,
+    translatable: true
+  },
   {
     key: 'delete',
     icon: 'tabler:trash',
@@ -75,7 +85,8 @@ const DONE = {
   reject: 'rejected',
   publish: 'published',
   withdraw: 'withdrawn',
-  restore: 'restored'
+  restore: 'restored',
+  translate: 'translated'
 }
 
 // `fixedKind` ('story') makes the list the magazine's Stories page: only stories, and new ones are stories.
@@ -84,6 +95,7 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
   const lang = pickLang(i18n)
   const router = useRouter()
   const ability = useContext(AbilityContext)
+  const { user } = useAuth()
   const can = action => Boolean(ability?.can(action, 'content'))
   const canReadMagazine = Boolean(ability?.can('read', 'magazine'))
 
@@ -188,7 +200,13 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
       .finally(() => setSubmitting(false))
   }
 
-  const available = article => ACTIONS.filter(action => action.when.includes(article.status) && can(action.ability))
+  const canTranslate = article => !article.translation && !user?.community
+
+  const available = article =>
+    ACTIONS.filter(
+      action =>
+        action.when.includes(article.status) && can(action.ability) && (!action.translatable || canTranslate(article))
+    )
 
   const columns = [
     {
@@ -219,6 +237,15 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
               color='info'
               variant='tonal'
               label={t(`admin.content.badge.${article.editorialBadge}`)}
+              sx={{ mt: 1, me: 1 }}
+            />
+          ) : null}
+          {article.translation ? (
+            <Chip
+              size='small'
+              variant='outlined'
+              icon={<Icon icon='tabler:language' />}
+              label={t(`admin.content.translation.${article.translation.language}`)}
               sx={{ mt: 1, me: 1 }}
             />
           ) : null}

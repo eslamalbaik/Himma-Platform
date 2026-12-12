@@ -119,6 +119,7 @@ Route::prefix('me/stories')->middleware(['auth.api', 'not_maintenance'])->group(
         Route::post('/', [StoryController::class, 'store'])->middleware(['ability:create,stories', 'throttle:30,1']);
         Route::put('{cuid}', [StoryController::class, 'update'])->middleware('ability:update,stories');
         Route::post('{cuid}/submit', [StoryController::class, 'submit'])->middleware('ability:update,stories');
+        Route::post('{cuid}/translate', [StoryController::class, 'translate'])->middleware(['ability:create,stories', 'throttle:10,1']);
         Route::delete('{cuid}', [StoryController::class, 'destroy'])->middleware('ability:delete,stories');
     });
 });
@@ -296,6 +297,7 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
             Route::post('articles/{article}/reject', [ArticleController::class, 'reject'])->middleware('ability:manage,content');
             Route::post('articles/{article}/publish', [ArticleController::class, 'publish'])->middleware('ability:manage,content');
             Route::post('articles/{article}/withdraw', [ArticleController::class, 'withdraw'])->middleware('ability:manage,content');
+            Route::post('articles/{article}/translate', [ArticleController::class, 'translate'])->middleware(['ability:create,content', 'throttle:10,1']);
             Route::post('articles/{article}/restore', [ArticleController::class, 'restore'])->middleware('ability:manage,content');
 
             Route::post('articles/{article}/reviews', [ArticleReviewController::class, 'store'])->middleware('ability:manage,content');

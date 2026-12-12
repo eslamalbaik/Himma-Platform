@@ -28,6 +28,10 @@ class AiAssistant
     // repository's published articles only (App\Http\Controllers\Api\Site\RepositoryController::ask).
     public const KNOWLEDGE_TASK = 'knowledge';
 
+    // The multilingual assistant: a published article translated into the other community's language, as a new
+    // draft there (App\Support\ArticleTranslation). On whenever AI is, like the knowledge assistant.
+    public const TRANSLATE_TASK = 'translate';
+
     // Models the owner can pick in Settings → AI (checked against the key on 2026-12-05).
     public const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-pro-latest'];
 
@@ -99,8 +103,8 @@ class AiAssistant
         if (! $settings['enabled'] || ($input['source'] === 'member' && ! $settings['membersEnabled'])) {
             throw new AiException('ai_disabled', 403);
         }
-        // The knowledge assistant of the repository is on whenever AI is (KNOWLEDGE_TASK is not in the task list).
-        if ($task !== self::KNOWLEDGE_TASK && ! in_array($task, $settings['tasks'], true)) {
+        // The knowledge assistant and the translation are on whenever AI is (they are not in the task list).
+        if (! in_array($task, [self::KNOWLEDGE_TASK, self::TRANSLATE_TASK], true) && ! in_array($task, $settings['tasks'], true)) {
             throw new AiException('ai_task_disabled', 403);
         }
         $limit = (int) $settings['dailyLimit'];
@@ -300,6 +304,16 @@ class AiAssistant
                     'articles' => ['type' => 'ARRAY', 'items' => self::object(['articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING']])],
                 ]),
             ],
+            'translate' => [
+                'Translate this article from '.($input['language'] === 'en' ? 'Arabic into English' : 'English into Arabic')
+                .' for readers of that language. Translate faithfully: keep the meaning, the facts, the names and the figures, '
+                .'add nothing and leave nothing out, and keep the paragraphs (separated by a blank line). Keep these marks exactly '
+                .'as they are, translating only the words inside them: "## " subheadings, "> " quotes, **bold**, *italic*, the text '
+                .'of [links](url) with the url unchanged, picture lines ![...](...) and video lines @[video](...). Return the '
+                ."translated title, summary (empty when there is none) and text.\n\nTitle: {$input['title']}\n\n"
+                ."Summary: {$input['summary']}\n\nText:\n{$input['body']}",
+                self::object(['title' => ['type' => 'STRING'], 'summary' => ['type' => 'STRING'], 'body' => ['type' => 'STRING']]),
+            ],
             'knowledge' => [
                 "A reader of the knowledge repository asks: \"{$input['title']}\"\n\n"
                 .'Answer in two to five short paragraphs using only these published articles (each starts with its id in '
@@ -387,6 +401,11 @@ class AiAssistant
                     ->filter(fn ($a) => $ref($a['articleId'] ?? null))
                     ->map(fn ($a) => ['article' => $ref($a['articleId']), 'reason' => $a['reason'] ?? ''])
                     ->unique(fn ($a) => $a['article']['id'])->values()->all();
+                break;
+            case 'translate':
+                foreach (['title', 'summary', 'body'] as $key) {
+                    $data[$key] = is_string($data[$key] ?? null) ? trim($data[$key]) : '';
+                }
                 break;
             case 'knowledge':
                 $byId = $input['candidates']->keyBy('cuid');

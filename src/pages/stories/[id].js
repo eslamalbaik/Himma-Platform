@@ -176,6 +176,20 @@ const StoryPage = () => {
                 institutional classification, access level. */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 4 }}>
               <ReviewedBadge reviewed={story.editoriallyReviewed} />
+              {/* The same article in the other community's language, when its translation is published. */}
+              {story.translation ? (
+                <Chip
+                  size='small'
+                  color='primary'
+                  clickable
+                  component={Link}
+                  href={`/stories/${story.translation.id}`}
+                  locale={story.translation.language}
+                  icon={<Icon icon='tabler:language' />}
+                  label={t(`site.story.readIn.${story.translation.language}`)}
+                  sx={{ borderRadius: 99 }}
+                />
+              ) : null}
               {story.kind && story.kind !== 'article' ? (
                 <Chip
                   size='small'

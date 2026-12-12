@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 // A governed article (REQUIREMENTS.md §1-6). Nothing is published directly:
@@ -84,7 +85,7 @@ class Article extends Model
     ];
 
     protected $fillable = [
-        'title', 'summary', 'cover_path', 'body', 'language', 'kind', 'nature', 'ai_use', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
+        'title', 'summary', 'cover_path', 'body', 'language', 'translation_of_id', 'kind', 'nature', 'ai_use', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
         'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'sources', 'status',
         'compliance_checks', 'compliance_result', 'compliance_checked_at', 'review_note', 'reviewed_by',
         'published_at', 'revised_at', 'corrections', 'withdrawn_at', 'withdrawal_reason',
@@ -168,6 +169,31 @@ class Article extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    // The multilingual assistant: the article this one was translated from, and its own translated copy (one at
+    // most, in the other community).
+    public function translatedFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'translation_of_id');
+    }
+
+    public function translation(): HasOne
+    {
+        return $this->hasOne(self::class, 'translation_of_id');
+    }
+
+    // The same article in the other language, whichever way it was translated.
+    public function counterpart(): ?self
+    {
+        return $this->translatedFrom ?? $this->translation;
+    }
+
+    public function counterpartArray(): ?array
+    {
+        $other = $this->counterpart();
+
+        return $other ? ['id' => $other->cuid, 'language' => $other->language, 'status' => $other->status] : null;
     }
 
     public function author(): BelongsTo
@@ -347,6 +373,7 @@ class Article extends Model
             'sources' => $this->sources ?? [],
             'status' => $this->status,
             'reviewNote' => $this->review_note,
+            'translation' => $this->counterpartArray(),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
@@ -391,6 +418,7 @@ class Article extends Model
             'withdrawnAt' => optional($this->withdrawn_at)->toIso8601String(),
             'withdrawalReason' => $this->withdrawal_reason,
             'openReportsCount' => $this->open_reports_count ?? null,
+            'translation' => $this->counterpartArray(),
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
         ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);

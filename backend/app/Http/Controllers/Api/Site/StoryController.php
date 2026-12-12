@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\Site;
 
+use App\Ai\AiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Site\StoryFormRequest;
 use App\Models\Article;
+use App\Support\ArticleTranslation;
 use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ class StoryController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Article::where('author_id', $request->user()->id);
+        $query = Article::with(['translatedFrom', 'translation'])->where('author_id', $request->user()->id);
 
         if (in_array($status = $request->query('status'), Article::STATUSES, true)) {
             $query->where('status', $status);
@@ -69,7 +71,8 @@ class StoryController extends Controller
         }
 
         DB::transaction(function () use ($request, $article) {
-            $article->fill($request->fields());
+            // A translated copy stays in its own community, not the writer's.
+            $article->fill(['language' => $article->language] + $request->fields());
             $textChanged = $article->isDirty(['title', 'body']);
             if ($textChanged) {
                 $article->fill(['compliance_result' => null, 'compliance_checks' => null, 'compliance_checked_at' => null]);
@@ -103,6 +106,29 @@ class StoryController extends Controller
         $this->audit($request, 'submitted', $article, ['from' => $from, 'to' => $article->status]);
 
         return $this->item($article->toStoryArray());
+    }
+
+    // The multilingual assistant: a published story becomes a draft in the other community, translated by AI,
+    // which the writer checks and sends to that community's editors (App\Support\ArticleTranslation).
+    public function translate(Request $request, string $cuid)
+    {
+        $article = $this->own($request, $cuid);
+        if (! $article) {
+            return $this->error('not_found', 404);
+        }
+        if ($refusal = ArticleTranslation::refusal($article)) {
+            return $this->error(...$refusal);
+        }
+
+        try {
+            $copy = ArticleTranslation::create($request, $request->user(), $article, 'member');
+        } catch (AiException $e) {
+            ArticleTranslation::auditFailure($request, $request->user(), $article, $e->errorCode);
+
+            return $this->error($e->errorCode, $e->status);
+        }
+
+        return $this->item($copy->toStoryArray(true), 201);
     }
 
     // Only drafts and stories sent back or rejected can be deleted; anything that went further stays on record.

@@ -69,9 +69,12 @@ class ReadController extends Controller
         }
 
         $viewer = $request->user();
+        // The same article in the other language, once that copy is published (its own page decides who reads it).
+        $other = $article->counterpart();
 
         return $this->item($article->toReaderArray(true) + [
             'isSaved' => $viewer !== null && ArticleBookmark::where('user_id', $viewer->id)->where('article_id', $article->id)->exists(),
+            'translation' => $other && $other->status === 'published' ? ['id' => $other->cuid, 'language' => $other->language] : null,
         ]);
     }
 

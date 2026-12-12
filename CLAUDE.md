@@ -194,6 +194,19 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   section). Shared result view `src/views/ai/AiResult.js`. Error codes `errors.ai_*`, texts `ai.*`, `admin.ai.*`,
   `admin.settings.ai.*`, `admin.reports.ai.*`; the policy text is `ai.policy`. Tests fake Gemini (`Http::fake`).
   `next.config.js` raises the proxy timeout to 120 s because a run can take 5 to 30 s.
+- **Multilingual assistant (المساعد متعدد اللغات، 2026-12-12):** a **published** article can get one copy in the other
+  community, translated by Gemini (`AiAssistant::TRANSLATE_TASK` = `translate`, outside the task list like `knowledge`,
+  on whenever AI is; the text keeps its marks). Shared logic `App\Support\ArticleTranslation`: the copy is a **draft**
+  in the other language with the same author, kind, section, access level, sources and tags, `ai_use` plus
+  `translation`, and `articles.translation_of_id` = the original (unique: one copy per article, either way). It goes
+  through that community's review like any article. The writer: `POST /api/me/stories/{id}/translate`
+  (`create,stories`, own stories only, button «انشره بالإنجليزية» on `/me/stories`, then `/write/{copy}`; editing the
+  copy keeps its language). Editors: `POST /api/admin/content/articles/{id}/translate` (`create,content`, staff of
+  both communities only: `translation_other_community` otherwise). `translation` `{id, language, status}` is on the
+  story and dashboard arrays; the reader API gives `{id, language}` once the copy is published (chip «اقرأه
+  بالإنجليزية» on `/stories/{id}`). Errors `translation_not_published|translation_exists|translation_other_community`,
+  `ai_text_too_long`; audit `article.translated` and `ai.used|ai.failed` without the text. Texts `site.mine.translate.*`,
+  `site.story.readIn.*`, `admin.content.translation.*`.
 - **Language communities (قرار المالك، 2026-11-15):** Hinnah is two communities, like Quora's language sites:
   Arabic at `/`, English at `/en/...` (Next.js `i18n` routing in `next.config.js`; the path is both the interface
   language and the community, in the dashboard too: the English community's dashboard is `/en/admin`, in English).

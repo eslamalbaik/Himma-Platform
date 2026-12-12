@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 // ** Next Import
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 
 // ** MUI Imports
 import Box from '@mui/material/Box'
@@ -19,6 +20,7 @@ import Typography from '@mui/material/Typography'
 import DialogTitle from '@mui/material/DialogTitle'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
+import CircularProgress from '@mui/material/CircularProgress'
 
 // ** Third Party Imports
 import axios from 'axios'
@@ -26,6 +28,7 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 
 // ** Components
+import Icon from 'src/@core/components/icon'
 import SiteShell from 'src/views/site/SiteShell'
 import { pillSx } from 'src/views/site/SiteHeader'
 
@@ -47,6 +50,9 @@ const MyStoriesPage = () => {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [deleting, setDeleting] = useState(null)
+  const [translating, setTranslating] = useState(null) // the published story to translate, waiting for confirmation
+  const [busy, setBusy] = useState(false)
+  const router = useRouter()
 
   const load = useCallback(() => {
     setLoading(true)
@@ -70,6 +76,25 @@ const MyStoriesPage = () => {
       .catch(err => toast.error(t(`errors.${err.response?.data?.error?.code || 'network_error'}`)))
       .finally(() => setDeleting(null))
   }
+
+  // AI translates the story into the other community's language as a new draft; the writer checks it in the
+  // editor and sends it to that community's editors.
+  const translate = () => {
+    setBusy(true)
+    axios
+      .post(`/api/me/stories/${translating.id}/translate`, {})
+      .then(({ data }) => {
+        toast.success(t('site.mine.translate.done'))
+        router.push(`/write/${data.data.id}`)
+      })
+      .catch(err => toast.error(t(`errors.${err.response?.data?.error?.code || 'network_error'}`)))
+      .finally(() => {
+        setBusy(false)
+        setTranslating(null)
+      })
+  }
+
+  const otherLanguage = story => (story.language === 'en' ? 'ar' : 'en')
 
   const shown = stories.filter(story => TABS[tab].includes(story.status))
   const count = key => stories.filter(story => TABS[key].includes(story.status)).length
@@ -171,6 +196,32 @@ const MyStoriesPage = () => {
                       {t('site.mine.edit')}
                     </Button>
                   ) : null}
+                  {story.status === 'published' && !story.translation ? (
+                    <Button
+                      size='small'
+                      color='primary'
+                      startIcon={<Icon icon='tabler:language' />}
+                      onClick={() => setTranslating(story)}
+                    >
+                      {t(`site.mine.translate.to.${otherLanguage(story)}`)}
+                    </Button>
+                  ) : null}
+                  {story.translation ? (
+                    <Button
+                      component={Link}
+                      size='small'
+                      color='secondary'
+                      startIcon={<Icon icon='tabler:language' />}
+                      href={
+                        story.translation.status === 'published'
+                          ? `/stories/${story.translation.id}`
+                          : `/write/${story.translation.id}`
+                      }
+                      locale={story.translation.status === 'published' ? story.translation.language : undefined}
+                    >
+                      {t(`site.mine.translate.view.${story.translation.language}`)}
+                    </Button>
+                  ) : null}
                   {['draft', 'revision_required', 'rejected'].includes(story.status) ? (
                     <Button size='small' color='error' onClick={() => setDeleting(story)}>
                       {t('site.mine.delete')}
@@ -195,6 +246,29 @@ const MyStoriesPage = () => {
           </Button>
           <Button color='error' variant='contained' onClick={remove}>
             {t('site.mine.delete')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(translating)} onClose={() => !busy && setTranslating(null)} maxWidth='xs' fullWidth>
+        <DialogTitle>{translating ? t(`site.mine.translate.to.${otherLanguage(translating)}`) : ''}</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ color: 'text.secondary' }}>
+            {t('site.mine.translate.text', { title: translating?.title })}
+          </Typography>
+          {busy ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mt: 4 }}>
+              <CircularProgress size={20} />
+              <Typography variant='body2'>{t('site.mine.translate.working')}</Typography>
+            </Box>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button color='secondary' disabled={busy} onClick={() => setTranslating(null)}>
+            {t('site.cancel')}
+          </Button>
+          <Button variant='contained' disabled={busy} onClick={translate}>
+            {t('site.mine.translate.confirm')}
           </Button>
         </DialogActions>
       </Dialog>
