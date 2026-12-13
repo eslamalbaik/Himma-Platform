@@ -68,7 +68,8 @@ final class ArticleTranslation
                 'author_name' => ($author ? ($target === 'en' ? $author->name_en : $author->name_ar) : null) ?: $article->author_name,
             ] + $article->only([
                 'cover_path', 'kind', 'nature', 'section_id', 'tenant_id', 'author_id', 'classification', 'access_level',
-                'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'sources',
+                'editorial_badge', 'audiences', 'is_sponsored', 'sponsor_name', 'source', 'rights_note', 'sources', 'credits',
+                'media_consent', 'involves_minors', 'guardian_consent', 'rights_status',
             ]));
             $copy->tags()->sync($article->tags()->pluck('tags.id'));
             $copy->saveVersion($user);

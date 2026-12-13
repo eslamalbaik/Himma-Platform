@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\Content\ArticleController;
 use App\Http\Controllers\Api\Content\ArticleReviewController;
 use App\Http\Controllers\Api\Content\CommentController;
 use App\Http\Controllers\Api\Content\ContentReportController;
+use App\Http\Controllers\Api\Content\EditorialLogController;
 use App\Http\Controllers\Api\Content\LibraryController;
 use App\Http\Controllers\Api\Events\EventController;
 use App\Http\Controllers\Api\Events\RegistrationController;
@@ -277,6 +278,9 @@ Route::prefix('admin')->middleware(['auth.api', 'not_maintenance', 'community'])
     Route::prefix('content')->group(function () {
         Route::get('articles', [ArticleController::class, 'index'])->middleware('ability:read,content');
         Route::get('articles/{article}', [ArticleController::class, 'show'])->middleware('ability:read,content');
+        // The editorial record (media policy, 2026-12-13): one article's history, and the community's editorial log.
+        Route::get('articles/{article}/history', [ArticleController::class, 'history'])->middleware('ability:read,content');
+        Route::get('editorial-log', [EditorialLogController::class, 'index'])->middleware('ability:read,content');
         // The article review form: the controller lets in only the editor and the assigned reviewer (404 for others).
         Route::get('reviews', [ArticleReviewController::class, 'index'])->middleware('ability:read,content');
         Route::get('reviews/{review}', [ArticleReviewController::class, 'show'])->middleware('ability:read,content');

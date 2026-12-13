@@ -40,6 +40,7 @@ import ReliabilityChip from 'src/views/site/repository/ReliabilityChip'
 import SaveButton from 'src/views/site/repository/SaveButton'
 import ReviewedBadge from 'src/views/site/ReviewedBadge'
 import ArticleDisclosure from 'src/views/site/disclosure/ArticleDisclosure'
+import ArticleCredits, { SponsoredLabel } from 'src/views/site/disclosure/ArticleCredits'
 import ReadingProgress from 'src/views/site/magazine/ReadingProgress'
 import ReaderTools, { useReaderScale } from 'src/views/site/magazine/ReaderTools'
 import ClosingCard from 'src/views/site/magazine/ClosingCard'
@@ -269,6 +270,7 @@ const StoryPage = () => {
               {/* The publication data: editorial review, content type, nature of the text, editorial badge,
                 institutional classification, access level. */}
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 4 }}>
+                <SponsoredLabel article={story} />
                 <ReviewedBadge reviewed={story.editoriallyReviewed} />
                 {/* The same article in the other community's language, when its translation is published. */}
                 {story.translation ? (
@@ -469,7 +471,13 @@ const StoryPage = () => {
 
               <SourcesList sources={story.sources} />
 
-              <ArticleDisclosure aiUse={story.aiUse} corrections={story.corrections} />
+              <ArticleCredits credits={story.credits} />
+
+              <ArticleDisclosure
+                aiUse={story.aiUse}
+                aiHumanReviewed={story.aiHumanReviewed}
+                corrections={story.corrections}
+              />
 
               {story.tags?.length ? (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 12 }}>

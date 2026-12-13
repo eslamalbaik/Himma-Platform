@@ -32,6 +32,7 @@ const sources = [
   'src/pages/u',
   'src/pages/org',
   'src/pages/write',
+  'src/pages/policies',
   'src/pages/me',
   'src/pages/admin',
   'src/pages/billing',

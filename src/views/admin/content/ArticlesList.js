@@ -40,6 +40,7 @@ import { ArticleStatusChip, ComplianceChip } from './chips'
 import ArticleFormDialog, { ACCESS_LEVELS, CLASSIFICATIONS, EDITORIAL_BADGES, KINDS } from './ArticleFormDialog'
 import ArticleDetailsDialog from './ArticleDetailsDialog'
 import ComplianceDialog from './ComplianceDialog'
+import PolicyChecklistDialog from './PolicyChecklistDialog'
 import ReasonDialog from './ReasonDialog'
 import ReviewAssignDialog from './ReviewAssignDialog'
 
@@ -54,7 +55,8 @@ const ACTIONS = [
   { key: 'submit', icon: 'tabler:send', ability: 'update', when: ['draft', 'revision_required'], confirm: true },
   { key: 'compliance', icon: 'tabler:shield-check', ability: 'update', when: EDITABLE },
   { key: 'review', icon: 'tabler:clipboard-check', ability: 'manage', when: ['in_review'] },
-  { key: 'approve', icon: 'tabler:circle-check', ability: 'manage', when: ['in_review'], confirm: true },
+  // Approving goes through the publishing checklist of the media policy (PolicyChecklistDialog).
+  { key: 'approve', icon: 'tabler:circle-check', ability: 'manage', when: ['in_review'], checklist: true },
   { key: 'revise', icon: 'tabler:file-pencil', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'reject', icon: 'tabler:circle-x', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['approved'], confirm: true },
@@ -149,6 +151,9 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
       loadFull(article).then(full => setForm({ open: true, article: full }))
     } else if (action.key === 'review') {
       setReviewTarget(article)
+    } else if (action.key === 'publish' && !article.policyCheckedAt) {
+      // Approved before the publishing checklist existed: the editor ticks it now.
+      setPending({ action: { ...action, confirm: false, checklist: true }, article })
     } else if (action.key === 'publish' && article.publishedAt) {
       // Published before: ask for an optional note on what changed instead of a plain confirmation.
       setPending({ action: { ...action, confirm: false, republish: true }, article })
@@ -464,6 +469,15 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
         submitting={submitting}
         errorCode={error}
         onSubmit={checks => run({ checks })}
+        onClose={() => setPending(null)}
+      />
+      <PolicyChecklistDialog
+        open={Boolean(pending?.action.checklist)}
+        article={pending?.article}
+        confirmLabel={pending ? t(`admin.content.action.${pending.action.key}`) : ''}
+        submitting={submitting}
+        errorCode={error}
+        onConfirm={policyChecks => run({ policyChecks })}
         onClose={() => setPending(null)}
       />
       <ReasonDialog

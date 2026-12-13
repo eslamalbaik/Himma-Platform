@@ -70,7 +70,7 @@ class StoryController extends Controller
             return $this->error('article_locked', 409);
         }
 
-        DB::transaction(function () use ($request, $article) {
+        $policyChanged = DB::transaction(function () use ($request, $article) {
             // A translated copy stays in its own community, not the writer's.
             $article->fill(['language' => $article->language] + $request->fields());
             $textChanged = $article->isDirty(['title', 'body']);
@@ -80,13 +80,16 @@ class StoryController extends Controller
                     $article->status = 'in_review';
                 }
             }
+            $policyChanged = $article->resetPolicyIfChanged();
             $article->save();
             if ($textChanged) {
                 $article->saveVersion($request->user());
             }
+
+            return $policyChanged;
         });
 
-        $this->audit($request, 'updated', $article, ['status' => $article->status]);
+        $this->audit($request, 'updated', $article, array_filter(['status' => $article->status, 'policyChanged' => $policyChanged]));
 
         return $this->item($article->fresh()->toStoryArray(true));
     }

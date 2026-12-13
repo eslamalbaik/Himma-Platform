@@ -26,7 +26,11 @@ class ArticleFactory extends Factory
 
     public function status(string $status): static
     {
-        return $this->state(fn () => ['status' => $status]);
+        // An approved or published article went through the editor's publishing checklist.
+        return $this->state(fn () => ['status' => $status] + (in_array($status, ['approved', 'published'], true) ? [
+            'policy_checks' => ['sources', 'rights', 'consent'],
+            'policy_checked_at' => now(),
+        ] : []));
     }
 
     public function compliant(): static

@@ -73,6 +73,31 @@ class Article extends Model
 
     public const COMPLIANCE_VALUES = ['pass', 'warn', 'fail'];
 
+    // The editorial and media policy (owner's request, 2026-12-13). Credits name who made the text and its media.
+    public const CREDIT_ROLES = ['writer', 'photographer', 'illustrator', 'videographer', 'translator', 'source'];
+
+    public const MAX_CREDITS = 20;
+
+    // The filming and publishing consent of the people the article shows. `pending` stops it being approved or
+    // published.
+    public const MEDIA_CONSENTS = ['not_applicable', 'obtained', 'pending'];
+
+    // Where the text and its media come from. Licensed material and material used by permission must say how
+    // (`rights_note`); copied material with neither cannot be approved.
+    public const RIGHTS_STATUSES = ['original', 'licensed', 'permission', 'public_domain'];
+
+    public const RIGHTS_NEEDING_NOTE = ['licensed', 'permission'];
+
+    // What the editor confirms before approving (the publishing checklist). The first three always apply; the
+    // others only when the article involves children, is paid content, or was written with AI tools.
+    public const POLICY_ITEMS = ['sources', 'rights', 'consent', 'minors', 'advertising', 'ai_review'];
+
+    // The fields the checklist vouches for: changing one after approval sends the article back to review.
+    public const POLICY_FIELDS = [
+        'credits', 'media_consent', 'involves_minors', 'guardian_consent', 'rights_status', 'rights_note',
+        'is_sponsored', 'sponsor_name', 'ai_use', 'sources',
+    ];
+
     // Which status each workflow action starts from, and where it leads.
     public const TRANSITIONS = [
         'submit' => [['draft', 'revision_required'], 'in_review'],
@@ -86,8 +111,10 @@ class Article extends Model
 
     protected $fillable = [
         'title', 'summary', 'cover_path', 'body', 'language', 'translation_of_id', 'kind', 'nature', 'ai_use', 'section_id', 'issue_id', 'tenant_id', 'author_name', 'author_id',
-        'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'source', 'rights_note', 'sources', 'status',
-        'compliance_checks', 'compliance_result', 'compliance_checked_at', 'review_note', 'reviewed_by',
+        'classification', 'access_level', 'editorial_badge', 'audiences', 'is_sponsored', 'sponsor_name', 'source', 'rights_note', 'sources',
+        'credits', 'media_consent', 'involves_minors', 'guardian_consent', 'rights_status', 'status',
+        'compliance_checks', 'compliance_result', 'compliance_checked_at', 'policy_checks', 'policy_checked_by', 'policy_checked_at',
+        'review_note', 'reviewed_by',
         'published_at', 'revised_at', 'corrections', 'withdrawn_at', 'withdrawal_reason',
     ];
 
@@ -99,6 +126,11 @@ class Article extends Model
             'ai_use' => 'array',
             'corrections' => 'array',
             'is_sponsored' => 'boolean',
+            'credits' => 'array',
+            'involves_minors' => 'boolean',
+            'guardian_consent' => 'boolean',
+            'policy_checks' => 'array',
+            'policy_checked_at' => 'datetime',
             'compliance_checks' => 'array',
             'compliance_checked_at' => 'datetime',
             'published_at' => 'datetime',
@@ -118,6 +150,76 @@ class Article extends Model
         }
 
         return 'compliant';
+    }
+
+    // The checklist items this article needs confirmed before it is approved.
+    public function requiredPolicyItems(): array
+    {
+        return array_values(array_filter(self::POLICY_ITEMS, fn (string $item) => match ($item) {
+            'minors' => (bool) $this->involves_minors,
+            'advertising' => (bool) $this->is_sponsored,
+            'ai_review' => ! empty($this->ai_use),
+            default => true,
+        }));
+    }
+
+    // What the declarations themselves forbid, whatever the editor confirms: the error code of the first problem.
+    public function policyBlocker(): ?string
+    {
+        return match (true) {
+            $this->media_consent === 'pending' => 'media_consent_pending',
+            $this->involves_minors && ! $this->guardian_consent => 'guardian_consent_missing',
+            in_array($this->rights_status, self::RIGHTS_NEEDING_NOTE, true) && blank($this->rights_note) => 'rights_permission_missing',
+            $this->is_sponsored && blank($this->sponsor_name) => 'sponsor_name_required',
+            default => null,
+        };
+    }
+
+    // Whether the editor's confirmations still cover everything the article needs.
+    public function policyConfirmed(): bool
+    {
+        return $this->policy_checked_at !== null
+            && array_diff($this->requiredPolicyItems(), $this->policy_checks ?? []) === [];
+    }
+
+    // Before saving an edit: a new text, or a change to anything the checklist vouched for (a declaration, the
+    // sources, the AI disclosure), cancels the editor's confirmations, and an approved article goes back to review.
+    // Returns the policy fields that changed, for the audit row.
+    public function resetPolicyIfChanged(): array
+    {
+        $changed = array_keys(array_intersect_key($this->getDirty(), array_flip(self::POLICY_FIELDS)));
+        if ($changed || $this->isDirty(['title', 'body'])) {
+            $this->fill(['policy_checks' => null, 'policy_checked_by' => null, 'policy_checked_at' => null]);
+            if ($this->status === 'approved') {
+                $this->status = 'in_review';
+            }
+        }
+
+        return $changed;
+    }
+
+    // An AI-assisted article whose editor confirmed the human review: readers see "Reviewed by a human editor".
+    public function aiHumanReviewed(): bool
+    {
+        return ! empty($this->ai_use) && in_array('ai_review', $this->policy_checks ?? [], true);
+    }
+
+    public function policyChecker(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'policy_checked_by');
+    }
+
+    // The writer's declarations under the media policy, as the dashboard and the writer's editor show them.
+    public function mediaPolicyArray(): array
+    {
+        return [
+            'credits' => $this->credits ?? [],
+            'mediaConsent' => $this->media_consent,
+            'involvesMinors' => (bool) $this->involves_minors,
+            'guardianConsent' => (bool) $this->guardian_consent,
+            'rightsStatus' => $this->rights_status,
+            'rightsNote' => $this->rights_note,
+        ];
     }
 
     public function canDo(string $action): bool
@@ -387,6 +489,10 @@ class Article extends Model
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
             'reliability' => $this->reliability(),
             'editoriallyReviewed' => $this->isEditoriallyReviewed(),
+            'credits' => $this->credits ?? [],
+            'isSponsored' => (bool) $this->is_sponsored,
+            'sponsorName' => $this->is_sponsored ? $this->sponsor_name : null,
+            'aiHumanReviewed' => $this->aiHumanReviewed(),
             'wordCount' => count(preg_split('/\s+/u', trim(strip_tags((string) $this->body)), -1, PREG_SPLIT_NO_EMPTY)),
             'publishedAt' => optional($this->published_at)->toIso8601String(),
         ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
@@ -411,7 +517,7 @@ class Article extends Model
             'publishedAt' => optional($this->published_at)->toIso8601String(),
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
-        ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
+        ] + $this->mediaPolicyArray() + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
     }
 
     public function toPublicArray(bool $withBody = false): array
@@ -438,13 +544,19 @@ class Article extends Model
             'sources' => $this->sources ?? [],
             'audiences' => $this->audiences ?? [],
             'isSponsored' => $this->is_sponsored,
+            'sponsorName' => $this->sponsor_name,
             'source' => $this->source,
-            'rightsNote' => $this->rights_note,
             'tags' => $this->tags->map(fn (Tag $tag) => $tag->toPublicArray())->values(),
             'status' => $this->status,
             'complianceChecks' => $this->compliance_checks,
             'complianceResult' => $this->compliance_result,
             'complianceCheckedAt' => optional($this->compliance_checked_at)->toIso8601String(),
+            'requiredPolicyItems' => $this->requiredPolicyItems(),
+            'policyBlocker' => $this->policyBlocker(),
+            'policyChecks' => $this->policy_checks ?? [],
+            'policyCheckedAt' => optional($this->policy_checked_at)->toIso8601String(),
+            'policyCheckerNameAr' => $this->policyChecker?->name_ar,
+            'policyCheckerNameEn' => $this->policyChecker?->name_en,
             'reviewNote' => $this->review_note,
             'reviewerNameAr' => $this->reviewer?->name_ar,
             'reviewerNameEn' => $this->reviewer?->name_en,
@@ -455,6 +567,6 @@ class Article extends Model
             'translation' => $this->counterpartArray(),
             'createdAt' => optional($this->created_at)->toIso8601String(),
             'updatedAt' => optional($this->updated_at)->toIso8601String(),
-        ] + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
+        ] + $this->mediaPolicyArray() + $this->disclosureArray() + ($withBody ? ['body' => $this->body] : []);
     }
 }

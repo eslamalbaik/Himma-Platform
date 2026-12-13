@@ -4,6 +4,7 @@ namespace App\Http\Requests\Content;
 
 use App\Http\Requests\ApiRequest;
 use App\Http\Requests\Concerns\ArticleDisclosure;
+use App\Http\Requests\Concerns\ArticleMediaPolicy;
 use App\Http\Requests\Concerns\ArticleSources;
 use App\Models\Article;
 use App\Models\Issue;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
 // dashboard's switcher and keeps it; its client and issue must belong to the same community.
 class ArticleFormRequest extends ApiRequest
 {
-    use ArticleDisclosure, ArticleSources;
+    use ArticleDisclosure, ArticleMediaPolicy, ArticleSources;
 
     protected function prepareForValidation(): void
     {
@@ -50,11 +51,12 @@ class ArticleFormRequest extends ApiRequest
             'audiences' => ['nullable', 'array'],
             'audiences.*' => [Rule::in(Article::AUDIENCES)],
             'isSponsored' => ['sometimes', 'boolean'],
+            // Paid content names who paid for it; readers see it with the "Sponsored" label (media policy).
+            'sponsorName' => [Rule::requiredIf($this->boolean('isSponsored')), 'nullable', 'string', 'max:255'],
             'source' => ['nullable', 'string', 'max:500'],
-            'rightsNote' => ['nullable', 'string', 'max:2000'],
             'tagIds' => ['nullable', 'array'],
             'tagIds.*' => ['string', Rule::exists('tags', 'cuid')],
-        ] + $this->sourceRules() + $this->disclosureRules();
+        ] + $this->sourceRules() + $this->disclosureRules() + $this->mediaPolicyRules();
     }
 
     protected function codes(): array
@@ -75,11 +77,12 @@ class ArticleFormRequest extends ApiRequest
             'authorName' => 'invalid_author',
             'audiences' => 'invalid_audience',
             'audiences.*' => 'invalid_audience',
+            'sponsorName.required' => 'sponsor_name_required',
+            'sponsorName' => 'invalid_sponsor_name',
             'source' => 'invalid_source',
-            'rightsNote' => 'invalid_rights_note',
             'tagIds' => 'invalid_tag',
             'tagIds.*' => 'invalid_tag',
-        ] + $this->sourceCodes() + $this->disclosureCodes();
+        ] + $this->sourceCodes() + $this->disclosureCodes() + $this->mediaPolicyCodes();
     }
 
     public function fields(): array
@@ -87,7 +90,7 @@ class ArticleFormRequest extends ApiRequest
         $tenantNeeded = $this->needsTenant();
 
         // Left out, the kind and the access level stay as they are (a new article is an open `article`).
-        return $this->sourceFields() + $this->disclosureFields() + ($this->filled('kind') ? ['kind' => $this->input('kind')] : [])
+        return $this->sourceFields() + $this->disclosureFields() + $this->mediaPolicyFields() + ($this->filled('kind') ? ['kind' => $this->input('kind')] : [])
             + ($this->filled('accessLevel') ? ['access_level' => $this->input('accessLevel')] : []) + [
                 'title' => trim($this->input('title')),
                 'summary' => $this->input('summary'),
@@ -103,8 +106,8 @@ class ArticleFormRequest extends ApiRequest
                 'author_name' => trim($this->input('authorName')),
                 'audiences' => array_values(array_unique($this->input('audiences', []))),
                 'is_sponsored' => $this->boolean('isSponsored'),
+                'sponsor_name' => $this->boolean('isSponsored') ? trim((string) $this->input('sponsorName')) : null,
                 'source' => $this->input('source'),
-                'rights_note' => $this->input('rightsNote'),
             ];
     }
 

@@ -31,6 +31,11 @@ import StoryEditor from 'src/views/site/StoryEditor'
 import AiAssistantDialog from 'src/views/ai/AiAssistantDialog'
 import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
 import AiUseEditor, { NATURES } from 'src/views/site/disclosure/AiUseEditor'
+import MediaPolicyEditor, {
+  cleanMediaPolicy,
+  emptyMediaPolicy,
+  mediaPolicyOf
+} from 'src/views/site/disclosure/MediaPolicyEditor'
 
 // ** Hooks
 import { useAuth } from 'src/hooks/useAuth'
@@ -53,7 +58,8 @@ const emptyStory = lang => ({
   editorialBadge: '',
   nature: '',
   aiUse: [],
-  sources: []
+  sources: [],
+  mediaPolicy: emptyMediaPolicy
 })
 
 const WritePage = () => {
@@ -104,7 +110,8 @@ const WritePage = () => {
           editorialBadge: s.editorialBadge || '',
           nature: s.nature || '',
           aiUse: s.aiUse || [],
-          sources: s.sources || []
+          sources: s.sources || [],
+          mediaPolicy: mediaPolicyOf(s)
         })
         setStatus(s.status)
         setReviewNote(s.reviewNote)
@@ -134,8 +141,10 @@ const WritePage = () => {
 
   // Creates the draft on first save, then updates it. Resolves to the story id.
   const save = async () => {
+    const { mediaPolicy, ...fields } = story
     const payload = {
-      ...story,
+      ...fields,
+      ...cleanMediaPolicy(mediaPolicy),
       sectionId: story.sectionId || null,
       editorialBadge: story.editorialBadge || null,
       nature: story.nature || null,
@@ -445,6 +454,16 @@ const WritePage = () => {
                 disabled={!editable}
                 onChange={aiUse => {
                   setStory(prev => ({ ...prev, aiUse }))
+                  setDirty(true)
+                }}
+              />
+            </Box>
+            <Box sx={{ mt: 10 }}>
+              <MediaPolicyEditor
+                value={story.mediaPolicy}
+                disabled={!editable}
+                onChange={mediaPolicy => {
+                  setStory(prev => ({ ...prev, mediaPolicy }))
                   setDirty(true)
                 }}
               />

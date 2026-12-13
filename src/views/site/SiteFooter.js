@@ -45,6 +45,7 @@ const SiteFooter = () => {
         <FooterLink href='/'>{t('site.footer.home')}</FooterLink>
         <FooterLink href='/join'>{t('site.orgs.join')}</FooterLink>
         <FooterLink href='/login?type=organization'>{t('site.orgs.signIn')}</FooterLink>
+        <FooterLink href='/policies'>{t('policies.title')}</FooterLink>
         <FooterLink href={`mailto:${contactEmail}`}>{t('site.footer.contact')}</FooterLink>
         <Typography variant='body2' sx={{ color: 'text.disabled', marginInlineStart: { sm: 'auto' } }}>
           {t('site.footer.rights', { year: new Date().getFullYear() })}

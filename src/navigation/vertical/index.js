@@ -37,7 +37,10 @@ export const adminNavigation = [
       { title: 'nav.content.reviewForms', path: '/admin/content/reviews', action: 'read', subject: 'content' },
       { title: 'nav.content.reports', path: '/admin/content/reports', action: 'read', subject: 'content' },
       { title: 'nav.content.comments', path: '/admin/content/comments', action: 'read', subject: 'content' },
-      { title: 'nav.content.withdrawn', path: '/admin/content/withdrawn', action: 'read', subject: 'content' }
+      { title: 'nav.content.withdrawn', path: '/admin/content/withdrawn', action: 'read', subject: 'content' },
+      { title: 'nav.content.editorialLog', path: '/admin/content/editorial-log', action: 'read', subject: 'content' },
+      // The public policies section, the reference for editors too.
+      { title: 'nav.content.policies', path: '/policies', action: 'read', subject: 'content', openInNewTab: true }
     ]
   },
   {

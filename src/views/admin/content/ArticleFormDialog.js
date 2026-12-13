@@ -23,6 +23,11 @@ import { localName, pickLang } from 'src/views/admin/billing/format'
 import { currentCommunity } from 'src/configs/community'
 import SourcesEditor, { cleanSources } from 'src/views/site/sources/SourcesEditor'
 import AiUseEditor, { NATURES } from 'src/views/site/disclosure/AiUseEditor'
+import MediaPolicyEditor, {
+  cleanMediaPolicy,
+  emptyMediaPolicy,
+  mediaPolicyOf
+} from 'src/views/site/disclosure/MediaPolicyEditor'
 
 // Same lists as App\Models\Article.
 // The institutional classification: which kind of organization the content belongs to.
@@ -54,8 +59,9 @@ const emptyArticle = {
   audiences: [],
   tagIds: [],
   isSponsored: false,
+  sponsorName: '',
   source: '',
-  rightsNote: '',
+  mediaPolicy: emptyMediaPolicy,
   sources: []
 }
 
@@ -80,8 +86,9 @@ const toForm = article => ({
   audiences: article.audiences || [],
   tagIds: (article.tags || []).map(tag => tag.id),
   isSponsored: Boolean(article.isSponsored),
+  sponsorName: article.sponsorName || '',
   source: article.source || '',
-  rightsNote: article.rightsNote || '',
+  mediaPolicy: mediaPolicyOf(article),
   sources: article.sources || []
 })
 
@@ -111,14 +118,17 @@ const ArticleFormDialog = ({
   })
 
   const classification = watch('classification')
+  const isSponsored = watch('isSponsored')
   const accessLevel = watch('accessLevel')
   const needsTenant = TENANT_CLASSIFICATIONS.includes(classification) || accessLevel === 'organization'
   const accessLevels = article?.accessLevel === 'followers' ? ['followers', ...ACCESS_LEVELS] : ACCESS_LEVELS
 
   const submit = data => {
-    const { tenant, ...rest } = data
+    const { tenant, mediaPolicy, ...rest } = data
     onSubmit({
       ...rest,
+      ...cleanMediaPolicy(mediaPolicy),
+      sponsorName: rest.isSponsored ? rest.sponsorName.trim() || null : null,
       sectionId: rest.sectionId || null,
       issueId: rest.issueId || null,
       editorialBadge: rest.editorialBadge || null,
@@ -376,11 +386,8 @@ const ArticleFormDialog = ({
               {text('body', { required: true, multiline: true, minRows: 10 })}
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12}>
               {text('source')}
-            </Grid>
-            <Grid item xs={12} md={6}>
-              {text('rightsNote')}
             </Grid>
             <Grid item xs={12}>
               <Controller
@@ -398,6 +405,15 @@ const ArticleFormDialog = ({
             </Grid>
             <Grid item xs={12}>
               <Controller
+                name='mediaPolicy'
+                control={control}
+                render={({ field }) => (
+                  <MediaPolicyEditor value={field.value} onChange={field.onChange} guide='/policies/editors' />
+                )}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <Controller
                 name='isSponsored'
                 control={control}
                 render={({ field }) => (
@@ -408,6 +424,25 @@ const ArticleFormDialog = ({
                 )}
               />
             </Grid>
+            {isSponsored ? (
+              <Grid item xs={12} md={6}>
+                <Controller
+                  name='sponsorName'
+                  control={control}
+                  rules={{ validate: value => Boolean(value?.trim()) }}
+                  render={({ field }) => (
+                    <CustomTextField
+                      {...field}
+                      fullWidth
+                      label={t('policy.sponsored.name')}
+                      error={Boolean(errors.sponsorName)}
+                      helperText={t('policy.sponsored.hint')}
+                      inputProps={{ maxLength: 255, dir: 'auto' }}
+                    />
+                  )}
+                />
+              </Grid>
+            ) : null}
           </Grid>
         </DialogContent>
         <DialogActions sx={{ px: 6, pb: 6 }}>

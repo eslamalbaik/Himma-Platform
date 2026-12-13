@@ -121,7 +121,10 @@ class ArticlesTest extends TestCase
         // No approval before a compliance check (CMP-03).
         $this->postJson("$base/approve")->assertStatus(409)->assertJsonPath('error.code', 'compliance_required');
         $this->postJson("$base/compliance", $this->checks())->assertOk()->assertJsonPath('data.complianceResult', 'compliant');
-        $this->postJson("$base/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+        // Nor without the editor's publishing checklist (media policy).
+        $this->postJson("$base/approve")->assertStatus(422)->assertJsonPath('error.code', 'policy_checklist_incomplete');
+        $this->postJson("$base/approve", ['policyChecks' => ['sources', 'rights', 'consent']])
+            ->assertOk()->assertJsonPath('data.status', 'approved')->assertJsonPath('data.policyChecks', ['sources', 'rights', 'consent']);
         $this->postJson("$base/publish")->assertOk()->assertJsonPath('data.status', 'published');
 
         // A published article cannot be edited or deleted; it is withdrawn with a reason.

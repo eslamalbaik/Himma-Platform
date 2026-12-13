@@ -136,6 +136,39 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   `Article::isEditoriallyReviewed()` (published and `reviewed_by` set; `editoriallyReviewed` in the reader API,
   `ReviewedBadge`), never "peer reviewed". Report reasons gained `error` and `plagiarism`. Phases 2-4 (verification
   documents and appeals, media licences, policy pages) are not built yet.
+- **Editorial and media policy (سياسة التحرير والإعلام، 2026-12-13):** built on the statuses, compliance check, sources
+  and AI disclosure above. Each article declares (shared request trait `ArticleMediaPolicy`, dashboard form and `/write`,
+  left out = unchanged; UI `src/views/site/disclosure/MediaPolicyEditor.js`): **credits** `articles.credits`
+  (`[{role, name}]`, roles `Article::CREDIT_ROLES` writer|photographer|illustrator|videographer|translator|source, at
+  most 20), **filming and publishing consent** `media_consent` (`not_applicable|obtained|pending`), **minors**
+  `involves_minors` + `guardian_consent`, **rights** `rights_status` (`original|licensed|permission|public_domain`,
+  licensed and permission need `rights_note`) and, on paid content (`is_sponsored`), `sponsor_name` (required).
+  `Article::policyBlocker()` returns the first code that forbids approving or publishing (`media_consent_pending`,
+  `guardian_consent_missing`, `rights_permission_missing`, `sponsor_name_required`). **Publishing checklist**: approve
+  takes `policyChecks` (`ApproveFormRequest`, items `Article::POLICY_ITEMS`); `requiredPolicyItems()` = sources, rights,
+  consent always, plus `minors`, `advertising`, `ai_review` when they apply; a missing one answers 422
+  `policy_checklist_incomplete`. The ticks, who and when are `policy_checks|policy_checked_by|policy_checked_at` and in
+  the `article.approved` audit row. Editing the text or any `Article::POLICY_FIELDS` clears them and sends an approved
+  article back to review (`resetPolicyIfChanged()`, audit `policyChanged`); restore clears them too. An article approved
+  before the checklist existed ticks it at publish (`PublishFormRequest` takes `policyChecks`). Readers
+  (`toReaderArray`) get `credits`, `isSponsored` + `sponsorName` («محتوى مدفوع · برعاية …», `SponsoredLabel`) and
+  `aiHumanReviewed` (AI used and `ai_review` ticked), never the consent or minors details. **Editorial log**: `GET
+  /api/admin/content/articles/{id}/history` and `GET /api/admin/content/editorial-log` (`read,content`, community-scoped,
+  `?action|search|from|to`), from the audit log (`article.*`, `article_review.*`, `ai.*` rows of the community's
+  articles and review forms; `EditorialLogController::editorial()`), without IPs. UI: `PolicyChecklistDialog` (approve,
+  and publish when `policyCheckedAt` is empty), the article details' policy section and history (`ArticleHistory`),
+  Content → Editorial log (`/admin/content/editorial-log`). Texts `policy.*`, `editorialLog.*`; tests
+  `tests/Feature/Content/MediaPolicyTest.php`.
+- **Policies section (السياسات والضوابط الإعلامية والتحريرية، 2026-12-13):** a public reference for writers, editors
+  and contributors: `/policies` (cards by role, all pages) and `/policies/{slug}`, slugs `editorial` (the nine controls
+  above), `uae-law` (Media Regulation Law 55/2023 and the Media Council's content standards, personal data 45/2021,
+  privacy and rumours 34/2021, copyright 38/2021, child rights 3/2016, anti-hatred 34/2023, the advertiser permit;
+  each with "how Hinnah applies it"), `writers`, `editors`, `contributors`, `advertising`, `ai`. Static texts
+  `policies.{slug}.title|summary` and `policies.{slug}.{section}.title|text|practice`; the page list, icons and
+  sections are in `src/views/site/policies/policies.js`, with `POLICIES_REVIEWED` (the date the texts were last
+  checked against the law: update it, and the texts, when a law changes). Every page says the official texts prevail
+  (`PolicyNotes`). Linked from the footer, the dashboard menu (Content → Policies, new tab), the writer's and the
+  dashboard's media policy fields (`MediaPolicyEditor guide`) and the publishing checklist.
 - **Owner's requests of 2026-12-08** (each in both languages and both communities):
   - **Article sources** (المصادر): `articles.sources` JSON, a list of `{title, url}` only (the owner asked on 2026-12-09
     to drop type, author and quote; older rows may still hold them and are ignored), at most `Article::MAX_SOURCES` = 30,
@@ -283,10 +316,17 @@ Hinnah ships in two languages. Any code you add or change must work in both:
 Frontend (repo root):
 - `npm run dev` — Next.js on http://localhost:3000. On the owner's machine (project on a hard disk) dev mode
   compiles each page on first visit: ~60 s to start and ~50 s for the first `/admin` page.
-- `npm run fast` — builds once into `.next-prod` (~4–5 min, lint skipped) then serves it with `next start`;
-  every page opens in ~0.01 s. Use this to *use* the dashboard; rerun it after code changes. `next.config.js`
-  picks the folder by phase, so the dev server's `.next` cache is never overwritten. Demo pages that call the
-  mocked API in `getStatic*` import `src/@fake-db` themselves, because `next build` runs them without `_app.js`.
+- `npm run fast` (`scripts/fast.js`) — serves the production build in `.next-prod` with `next start`; every
+  page opens in ~0.01 s. It builds first (~4–5 min, lint skipped) only when there is no finished build or a file
+  in `src/`, `styles/`, `next.config.js`, `package*.json`, `jsconfig.json` or `.env*` is newer than
+  `.next-prod/BUILD_ID`; otherwise it starts at once. `npm run fast -- --build` forces a build; other arguments go
+  to `next start`. Use this to *use* the site and the dashboard. `next.config.js` picks the folder by phase, so the
+  dev server's `.next` cache is never overwritten. Demo pages that call the mocked API in `getStatic*` import
+  `src/@fake-db` themselves, because `next build` runs them without `_app.js`.
+  Measured 2026-12-13 (owner: "the magazine takes 3 minutes to open"): under `npm run dev` the first `/magazine`
+  took 134 s and the first `/magazine/{n}` 30 s (Turbopack compiles each page on first visit, on the hard disk),
+  while hinnah.ae opens them in ~3 s. Slow local pages mean `npm run dev`, not the page; Turbopack's persistent
+  cache is canary-only in Next 15.4, so it cannot be turned on here.
 - `npx prettier --write <files>` — format. `npm run lint` / `npm run build` currently fail on a Babel version
   mismatch inherited from the template (see SETUP.md).
 

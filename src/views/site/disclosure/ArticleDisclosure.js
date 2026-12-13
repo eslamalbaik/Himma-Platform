@@ -12,8 +12,9 @@ import Icon from 'src/@core/components/icon'
 import { formatDate } from 'src/views/site/storyText'
 
 // Under an article: what the writer declared about AI tools, and the updates and corrections made after it was
-// first published, newest first (governance document 2.0, §6 and §7).
-const ArticleDisclosure = ({ aiUse, corrections, sx }) => {
+// first published, newest first (governance document 2.0, §6 and §7). `aiHumanReviewed`: an editor confirmed the
+// human review of the AI-assisted text (media policy, 2026-12-13).
+const ArticleDisclosure = ({ aiUse, aiHumanReviewed, corrections, sx }) => {
   const { t, i18n } = useTranslation()
 
   if (!aiUse?.length && !corrections?.length) return null
@@ -27,6 +28,7 @@ const ArticleDisclosure = ({ aiUse, corrections, sx }) => {
           <Icon icon='tabler:sparkles' fontSize='1.25rem' />
           <Typography variant='body2' sx={{ color: 'inherit' }}>
             {t('ai.disclosure.reader', { uses })}
+            {aiHumanReviewed ? ` ${t('policy.aiHumanReviewed')}` : ''}
           </Typography>
         </Box>
       ) : null}

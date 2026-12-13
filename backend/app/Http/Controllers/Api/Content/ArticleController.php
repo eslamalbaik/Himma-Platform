@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\Content;
 
 use App\Ai\AiException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Content\ApproveFormRequest;
 use App\Http\Requests\Content\ArticleFormRequest;
 use App\Http\Requests\Content\ComplianceFormRequest;
 use App\Http\Requests\Content\PublishFormRequest;
 use App\Http\Requests\Content\ReasonFormRequest;
 use App\Models\Article;
 use App\Models\ArticleVersion;
+use App\Models\AuditLog;
 use App\Models\MagazineSection;
 use App\Support\ArticleTranslation;
 use App\Support\Audit;
@@ -31,7 +33,7 @@ class ArticleController extends Controller
 
     public function index(Request $request)
     {
-        $query = Article::with(['section', 'issue', 'tenant', 'tags', 'reviewer', 'translatedFrom', 'translation'])
+        $query = Article::with(['section', 'issue', 'tenant', 'tags', 'reviewer', 'policyChecker', 'translatedFrom', 'translation'])
             ->withCount(['reports as open_reports_count' => fn ($q) => $q->where('status', 'open')]);
         Community::scope($query, $request, 'language');
 
@@ -73,7 +75,7 @@ class ArticleController extends Controller
 
     public function show(Article $article)
     {
-        $article->load(['section', 'issue', 'tenant', 'tags', 'reviewer', 'versions.editor']);
+        $article->load(['section', 'issue', 'tenant', 'tags', 'reviewer', 'policyChecker', 'versions.editor']);
 
         return $this->item($article->toPublicArray(true) + [
             'versions' => $article->versions->map(fn (ArticleVersion $version) => $version->toPublicArray())->values(),
@@ -106,7 +108,7 @@ class ArticleController extends Controller
             return $this->error('article_locked', 409);
         }
 
-        DB::transaction(function () use ($request, $article) {
+        $policyChanged = DB::transaction(function () use ($request, $article) {
             $article->fill($request->fields());
             $textChanged = $article->isDirty(['title', 'body']);
             // A changed text needs a fresh compliance check before it can be approved again.
@@ -116,14 +118,17 @@ class ArticleController extends Controller
                     $article->status = 'in_review';
                 }
             }
+            $policyChanged = $article->resetPolicyIfChanged();
             $article->save();
             $article->tags()->sync($request->tagIds());
             if ($textChanged) {
                 $article->saveVersion($request->user());
             }
+
+            return $policyChanged;
         });
 
-        $this->audit($request, 'updated', $article, ['status' => $article->status]);
+        $this->audit($request, 'updated', $article, array_filter(['status' => $article->status, 'policyChanged' => $policyChanged]));
 
         return $this->item($article->fresh(['section', 'issue', 'tenant', 'tags'])->toPublicArray(true));
     }
@@ -169,9 +174,12 @@ class ArticleController extends Controller
         return $this->transition($request, $article, 'submit');
     }
 
-    // Approval needs a compliance check that did not fail (CMP-03).
-    public function approve(Request $request, Article $article)
+    // Approval needs a compliance check that did not fail (CMP-03), declarations that allow publishing (no pending
+    // consent, children only with their guardian's consent, permission for licensed material, a named sponsor) and
+    // the editor's ticks on every checklist item the article needs (editorial and media policy, 2026-12-13).
+    public function approve(ApproveFormRequest $request, Article $article)
     {
+        $checks = $request->policyChecks();
         if ($article->canDo('approve')) {
             if ($article->compliance_result === null) {
                 return $this->error('compliance_required', 409);
@@ -179,9 +187,22 @@ class ArticleController extends Controller
             if ($article->compliance_result === 'non_compliant') {
                 return $this->error('compliance_failed', 409);
             }
+            if ($blocker = $article->policyBlocker()) {
+                return $this->error($blocker, 409);
+            }
+            if (array_diff($article->requiredPolicyItems(), $checks)) {
+                return $this->error('policy_checklist_incomplete', 422);
+            }
         }
 
-        return $this->transition($request, $article, 'approve', ['review_note' => null]);
+        $confirmed = array_values(array_intersect($checks, $article->requiredPolicyItems()));
+
+        return $this->transition($request, $article, 'approve', [
+            'review_note' => null,
+            'policy_checks' => $confirmed,
+            'policy_checked_by' => $request->user()->id,
+            'policy_checked_at' => now(),
+        ], ['policyChecks' => $confirmed]);
     }
 
     // Sends the article back to its author with what to change; they edit it and submit it again.
@@ -198,14 +219,32 @@ class ArticleController extends Controller
 
     // The first publication date stays; publishing again after a withdrawal sets the last update date and
     // adds the editor's note, if any, to the corrections readers see.
+    // An article approved before the checklist existed is confirmed here, with the same ticks as an approval.
     public function publish(PublishFormRequest $request, Article $article)
     {
-        if ($article->canDo('publish') && $article->compliance_result === 'non_compliant') {
-            return $this->error('compliance_failed', 409);
+        $policy = [];
+        if ($article->canDo('publish')) {
+            if ($article->compliance_result === 'non_compliant') {
+                return $this->error('compliance_failed', 409);
+            }
+            if ($blocker = $article->policyBlocker()) {
+                return $this->error($blocker, 409);
+            }
+            if (! $article->policyConfirmed()) {
+                if (array_diff($article->requiredPolicyItems(), $request->policyChecks())) {
+                    return $this->error('policy_checklist_incomplete', 422);
+                }
+                $policy = [
+                    'policy_checks' => array_values(array_intersect($request->policyChecks(), $article->requiredPolicyItems())),
+                    'policy_checked_by' => $request->user()->id,
+                    'policy_checked_at' => now(),
+                ];
+            }
         }
+        $policyAudit = $policy ? ['policyChecks' => $policy['policy_checks']] : [];
 
         if (! $article->published_at) {
-            return $this->transition($request, $article, 'publish', ['published_at' => now()]);
+            return $this->transition($request, $article, 'publish', ['published_at' => now()] + $policy, $policyAudit);
         }
 
         $corrections = $article->corrections ?? [];
@@ -213,7 +252,7 @@ class ArticleController extends Controller
             $corrections = array_slice([...$corrections, ['note' => $note, 'at' => now()->toIso8601String()]], -Article::MAX_CORRECTIONS);
         }
 
-        return $this->transition($request, $article, 'publish', ['revised_at' => now(), 'corrections' => $corrections ?: null], ['updateNote' => $note]);
+        return $this->transition($request, $article, 'publish', ['revised_at' => now(), 'corrections' => $corrections ?: null] + $policy, ['updateNote' => $note] + $policyAudit);
     }
 
     // The multilingual assistant: a draft of this published article in the other community, translated by AI, for
@@ -256,7 +295,21 @@ class ArticleController extends Controller
             'compliance_result' => null,
             'compliance_checks' => null,
             'compliance_checked_at' => null,
+            'policy_checks' => null,
+            'policy_checked_by' => null,
+            'policy_checked_at' => null,
         ]);
+    }
+
+    // The editorial record of one article (who wrote, edited, checked, reviewed, approved and published it, and
+    // when): its audit rows and those of its review forms, newest first. Read-only, like the audit log itself.
+    public function history(Request $request, Article $article)
+    {
+        $reviewIds = $article->reviews()->pluck('cuid');
+        $query = EditorialLogController::editorial(AuditLog::with('actor:id,cuid,name_ar,name_en'), [$article->cuid], $reviewIds)
+            ->orderByDesc('created_at')->orderByDesc('id');
+
+        return $this->paginated($query->paginate($this->perPage($request)), fn (AuditLog $log) => EditorialLogController::row($log));
     }
 
     private function transition(Request $request, Article $article, string $action, array $extra = [], array $audit = [])

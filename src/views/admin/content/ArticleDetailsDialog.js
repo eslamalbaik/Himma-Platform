@@ -20,6 +20,8 @@ import { ArticleStatusChip, ComplianceChip, complianceValueColors } from './chip
 import { COMPLIANCE_ITEMS } from './ComplianceDialog'
 import SourcesList from 'src/views/site/sources/SourcesList'
 import ArticleDisclosure from 'src/views/site/disclosure/ArticleDisclosure'
+import ArticleMediaPolicy from 'src/views/site/disclosure/ArticleMediaPolicy'
+import ArticleHistory from './ArticleHistory'
 
 const Row = ({ label, children }) => (
   <Box sx={{ display: 'flex', gap: 2, py: 1, flexWrap: 'wrap' }}>
@@ -66,7 +68,17 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
               />
               <Chip size='small' variant='outlined' label={t(`admin.content.accessLevel.${article.accessLevel}`)} />
               <ComplianceChip result={article.complianceResult} />
-              {article.isSponsored ? <Chip size='small' color='warning' label={t('admin.content.sponsored')} /> : null}
+              {article.isSponsored ? (
+                <Chip
+                  size='small'
+                  color='warning'
+                  label={
+                    article.sponsorName
+                      ? t('policy.sponsored.by', { name: article.sponsorName })
+                      : t('admin.content.sponsored')
+                  }
+                />
+              ) : null}
             </Box>
 
             {article.reviewNote ? (
@@ -114,8 +126,44 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
               {(article.tags || []).map(tag => name(tag, 'name')).join(sep) || t('admin.content.none')}
             </Row>
             <Row label={t('admin.content.field.source')}>{article.source || t('admin.content.none')}</Row>
-            <Row label={t('admin.content.field.rightsNote')}>{article.rightsNote || t('admin.content.none')}</Row>
             <SourcesList sources={article.sources} sx={{ mt: 4, pt: 4 }} />
+
+            <Divider sx={{ my: 4 }} />
+            <Typography variant='h6' sx={{ mb: 2 }}>
+              {t('policy.editor.title')}
+            </Typography>
+            <ArticleMediaPolicy article={article} />
+            {article.policyBlocker ? (
+              <Alert severity='warning' sx={{ mt: 2 }}>
+                {t(`errors.${article.policyBlocker}`)}
+              </Alert>
+            ) : null}
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 2 }}>
+              <Typography variant='body2' sx={{ color: 'text.secondary', minWidth: 140 }}>
+                {t('policy.checklist.title')}
+              </Typography>
+              {article.policyCheckedAt ? (
+                <>
+                  {(article.policyChecks || []).map(item => (
+                    <Chip
+                      key={item}
+                      size='small'
+                      color='success'
+                      variant='tonal'
+                      label={t(`policy.check.${item}.label`)}
+                    />
+                  ))}
+                  <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                    {t('policy.checklist.confirmedBy', {
+                      name: name(article, 'policyCheckerName'),
+                      date: formatDate(article.policyCheckedAt, lang)
+                    })}
+                  </Typography>
+                </>
+              ) : (
+                <Chip size='small' variant='outlined' label={t('policy.checklist.notYet')} />
+              )}
+            </Box>
             {article.publishedAt ? (
               <Row label={t('admin.content.details.publishedAt')}>{formatDate(article.publishedAt, lang)}</Row>
             ) : null}
@@ -185,6 +233,9 @@ const ArticleDetailsDialog = ({ open, article, loading, onClose }) => {
                 ))}
               </>
             ) : null}
+
+            <Divider sx={{ my: 4 }} />
+            <ArticleHistory articleId={article.id} />
           </>
         )}
       </DialogContent>
