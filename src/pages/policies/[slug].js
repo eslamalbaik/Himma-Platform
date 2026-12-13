@@ -63,7 +63,7 @@ const PolicyPage = () => {
                     p: 4,
                     borderRadius: 1,
                     bgcolor: 'action.hover',
-                    borderInlineStart: 3,
+                    borderInlineStart: '3px solid',
                     borderColor: 'primary.main'
                   }}
                 >
