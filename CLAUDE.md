@@ -125,7 +125,13 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   reason required, status `revision_required` مطلوب تعديل: the author edits and submits again) or rejects
   (`rejected` is **final**: not editable, not resubmittable, still deletable); `withdrawn` is shown as "Suspended"
   موقوف. Rows that were `rejected` before became `revision_required` (migration `2026_12_10_000000`). Lists in
-  `Article::EDITABLE_STATUSES|DELETABLE_STATUSES`. **Nature of the text** `articles.nature`
+  `Article::EDITABLE_STATUSES|DELETABLE_STATUSES`. **Simple review (owner's request, 2026-12-16):** an editor
+  publishes straight from `in_review` (`publish` accepts `in_review|approved`), with one tick that confirms the
+  whole publishing checklist (`PolicyChecklistDialog`); the compliance check is optional (only a `non_compliant`
+  result blocks) and approving first is still possible in the API. The dashboard offers Publish (also a button on the
+  row), Ask for changes and Reject first. Submitting an article (`/write` or the dashboard) alerts the community's
+  editors (`manage,content`) in the bell: `ReviewAlert::toEditors('article_submitted')`, link to
+  `/admin/content/review`. **Nature of the text** `articles.nature`
   (`opinion|news|information|analysis`, not the content type `kind`) and the writer's **AI disclosure**
   `articles.ai_use` (JSON list of `writing|editing|translation|media`, empty = no substantial use), both in the
   dashboard form and `/write` (trait `ArticleDisclosure`; left out, they stay; UI `src/views/site/disclosure`).

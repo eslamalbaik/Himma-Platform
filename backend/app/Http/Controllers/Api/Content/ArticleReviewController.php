@@ -143,10 +143,9 @@ class ArticleReviewController extends Controller
         ]);
         $this->audit($request, 'submitted', $review, ['decision' => $review->decision, 'score' => $review->score]);
 
-        $alert = new ReviewAlert('review_submitted', ['title' => $review->article->title, 'reviewId' => $review->cuid, 'decision' => $review->decision]);
-        User::whereNull('tenant_id')->where('status', 'active')->whereKeyNot($request->user()->id)->get()
-            ->filter(fn (User $user) => Ability::can($user->role, 'manage', 'content') && Community::canMeet($user, $review->article->language))
-            ->each(fn (User $user) => $user->notify($alert));
+        ReviewAlert::toEditors('review_submitted', [
+            'title' => $review->article->title, 'reviewId' => $review->cuid, 'decision' => $review->decision,
+        ], $review->article->language, $request->user());
 
         return $this->item($this->fresh($review)->toFormArray() + ['canFill' => false]);
     }

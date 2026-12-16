@@ -6,6 +6,7 @@ use App\Ai\AiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Site\StoryFormRequest;
 use App\Models\Article;
+use App\Notifications\ReviewAlert;
 use App\Support\ArticleTranslation;
 use App\Support\Audit;
 use Illuminate\Http\Request;
@@ -107,6 +108,9 @@ class StoryController extends Controller
         $from = $article->status;
         $article->update(['status' => Article::TRANSITIONS['submit'][1]]);
         $this->audit($request, 'submitted', $article, ['from' => $from, 'to' => $article->status]);
+        ReviewAlert::toEditors('article_submitted', [
+            'title' => $article->title, 'articleId' => $article->cuid, 'author' => $article->author_name,
+        ], $article->language, $request->user());
 
         return $this->item($article->toStoryArray());
     }

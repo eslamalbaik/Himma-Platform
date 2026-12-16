@@ -13,6 +13,7 @@ use App\Models\Article;
 use App\Models\ArticleVersion;
 use App\Models\AuditLog;
 use App\Models\MagazineSection;
+use App\Notifications\ReviewAlert;
 use App\Support\ArticleTranslation;
 use App\Support\Audit;
 use App\Support\Community;
@@ -169,21 +170,25 @@ class ArticleController extends Controller
         return $this->item($article->fresh(['section', 'issue', 'tenant', 'tags'])->toPublicArray());
     }
 
+    // The other editors are told in the dashboard bell.
     public function submit(Request $request, Article $article)
     {
-        return $this->transition($request, $article, 'submit');
+        $response = $this->transition($request, $article, 'submit');
+        if ($response->isSuccessful()) {
+            ReviewAlert::toEditors('article_submitted', ['title' => $article->title, 'articleId' => $article->cuid], $article->language, $request->user());
+        }
+
+        return $response;
     }
 
-    // Approval needs a compliance check that did not fail (CMP-03), declarations that allow publishing (no pending
-    // consent, children only with their guardian's consent, permission for licensed material, a named sponsor) and
-    // the editor's ticks on every checklist item the article needs (editorial and media policy, 2026-12-13).
+    // Approval needs a compliance check that did not fail, if one was run (CMP-03; running it is optional since
+    // 2026-12-16), declarations that allow publishing (no pending consent, children only with their guardian's
+    // consent, permission for licensed material, a named sponsor) and the editor's confirmation of every checklist
+    // item the article needs (editorial and media policy, 2026-12-13).
     public function approve(ApproveFormRequest $request, Article $article)
     {
         $checks = $request->policyChecks();
         if ($article->canDo('approve')) {
-            if ($article->compliance_result === null) {
-                return $this->error('compliance_required', 409);
-            }
             if ($article->compliance_result === 'non_compliant') {
                 return $this->error('compliance_failed', 409);
             }
@@ -219,10 +224,11 @@ class ArticleController extends Controller
 
     // The first publication date stays; publishing again after a withdrawal sets the last update date and
     // adds the editor's note, if any, to the corrections readers see.
-    // An article approved before the checklist existed is confirmed here, with the same ticks as an approval.
+    // An article published straight from review, or approved before the checklist existed, is confirmed here,
+    // with the same checks as an approval.
     public function publish(PublishFormRequest $request, Article $article)
     {
-        $policy = [];
+        $policy = $article->status === 'in_review' ? ['review_note' => null] : [];
         if ($article->canDo('publish')) {
             if ($article->compliance_result === 'non_compliant') {
                 return $this->error('compliance_failed', 409);
@@ -234,14 +240,14 @@ class ArticleController extends Controller
                 if (array_diff($article->requiredPolicyItems(), $request->policyChecks())) {
                     return $this->error('policy_checklist_incomplete', 422);
                 }
-                $policy = [
+                $policy += [
                     'policy_checks' => array_values(array_intersect($request->policyChecks(), $article->requiredPolicyItems())),
                     'policy_checked_by' => $request->user()->id,
                     'policy_checked_at' => now(),
                 ];
             }
         }
-        $policyAudit = $policy ? ['policyChecks' => $policy['policy_checks']] : [];
+        $policyAudit = isset($policy['policy_checks']) ? ['policyChecks' => $policy['policy_checks']] : [];
 
         if (! $article->published_at) {
             return $this->transition($request, $article, 'publish', ['published_at' => now()] + $policy, $policyAudit);

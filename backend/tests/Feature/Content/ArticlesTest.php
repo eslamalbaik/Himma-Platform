@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\MagazineSection;
 use App\Models\Tag;
 use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -118,10 +119,8 @@ class ArticlesTest extends TestCase
         $this->postJson("$base/publish")->assertStatus(409)->assertJsonPath('error.code', 'invalid_article_transition');
         $this->postJson("$base/submit")->assertOk()->assertJsonPath('data.status', 'in_review');
 
-        // No approval before a compliance check (CMP-03).
-        $this->postJson("$base/approve")->assertStatus(409)->assertJsonPath('error.code', 'compliance_required');
+        // The compliance check is optional; the editor's publishing checklist (media policy) is not.
         $this->postJson("$base/compliance", $this->checks())->assertOk()->assertJsonPath('data.complianceResult', 'compliant');
-        // Nor without the editor's publishing checklist (media policy).
         $this->postJson("$base/approve")->assertStatus(422)->assertJsonPath('error.code', 'policy_checklist_incomplete');
         $this->postJson("$base/approve", ['policyChecks' => ['sources', 'rights', 'consent']])
             ->assertOk()->assertJsonPath('data.status', 'approved')->assertJsonPath('data.policyChecks', ['sources', 'rights', 'consent']);
@@ -139,6 +138,34 @@ class ArticlesTest extends TestCase
         foreach (['submitted', 'compliance_checked', 'approved', 'published', 'withdrawn', 'restored'] as $action) {
             $this->assertDatabaseHas('audit_logs', ['action' => "article.$action", 'entity_id' => $article->cuid]);
         }
+    }
+
+    // One step, like other publishing platforms: an article in review is published at once, with the checklist,
+    // and the other editors were told when it was submitted.
+    public function test_an_editor_publishes_straight_from_review(): void
+    {
+        $other = User::factory()->role('platform_editor')->create();
+        $editor = $this->signIn('platform_editor');
+        $article = Article::factory()->create(['review_note' => 'قديم']);
+        $base = "/api/admin/content/articles/{$article->cuid}";
+
+        $this->postJson("$base/submit")->assertOk();
+        $this->assertSame('article_submitted', $other->notifications()->sole()->data['kind']);
+        $this->assertSame(0, $editor->notifications()->count());
+
+        $this->postJson("$base/publish")->assertStatus(422)->assertJsonPath('error.code', 'policy_checklist_incomplete');
+        $this->postJson("$base/publish", ['policyChecks' => ['sources', 'rights', 'consent']])->assertOk()
+            ->assertJsonPath('data.status', 'published')->assertJsonPath('data.reviewNote', null);
+
+        $article->refresh();
+        $this->assertNotNull($article->published_at);
+        $this->assertSame($editor->id, $article->reviewed_by);
+        $this->assertSame(['sources', 'rights', 'consent'], $article->policy_checks);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'article.published', 'entity_id' => $article->cuid]);
+
+        $blocked = Article::factory()->status('in_review')->create(['compliance_result' => 'non_compliant']);
+        $this->postJson("/api/admin/content/articles/{$blocked->cuid}/publish", ['policyChecks' => ['sources', 'rights', 'consent']])
+            ->assertStatus(409)->assertJsonPath('error.code', 'compliance_failed');
     }
 
     public function test_failed_compliance_blocks_approval_and_warning_sends_to_review(): void

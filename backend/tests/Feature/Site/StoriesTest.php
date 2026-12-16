@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Site;
 
+use App\Http\Middleware\EnsureApiUser;
 use App\Models\Article;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -46,6 +48,34 @@ class StoriesTest extends TestCase
         $this->getJson('/api/me/stories')->assertOk()->assertJsonPath('meta.total', 1);
         $this->assertDatabaseHas('audit_logs', ['action' => 'article.created', 'actor_id' => $member->id, 'entity_id' => $id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'article.submitted', 'actor_id' => $member->id, 'entity_id' => $id]);
+    }
+
+    // The editors of the story's community see it in the dashboard bell; other staff and the other community do not.
+    public function test_submitting_a_story_alerts_the_editors(): void
+    {
+        $admin = User::factory()->role('super_admin')->create();
+        $editor = User::factory()->role('platform_editor')->create(['community' => 'ar']);
+        $englishEditor = User::factory()->role('platform_editor')->create(['community' => 'en']);
+        $finance = User::factory()->role('finance')->create();
+
+        $this->signIn('member');
+        $id = $this->postJson('/api/me/stories', $this->payload())->assertCreated()->json('data.id');
+        $this->assertDatabaseCount('notifications', 0);
+
+        $this->postJson("/api/me/stories/$id/submit")->assertOk();
+
+        foreach ([$admin, $editor] as $staff) {
+            $alert = $staff->notifications()->sole()->data;
+            $this->assertSame(['content', 'article_submitted', $id], [$alert['group'], $alert['kind'], $alert['vars']['articleId']]);
+            $this->assertSame('قصتي مع التعليم', $alert['vars']['title']);
+        }
+        $this->assertSame(0, $englishEditor->notifications()->count());
+        $this->assertSame(0, $finance->notifications()->count());
+
+        // The editor opens the bell and sees it.
+        $this->actingAs($editor->fresh())->withSession([EnsureApiUser::SESSION_TOKEN_VERSION => $editor->fresh()->token_version])
+            ->getJson('/api/admin/notifications')->assertOk()
+            ->assertJsonPath('meta.unread', 1)->assertJsonPath('data.0.kind', 'article_submitted');
     }
 
     public function test_a_writer_lists_the_sources_of_a_story(): void

@@ -49,19 +49,19 @@ const EDITABLE = ['draft', 'in_review', 'revision_required', 'approved']
 const AXES = ['knowledge', 'people', 'data', 'identity']
 
 // Which workflow actions each status offers, and the permission each needs
-// (same rules as App\Models\Article::TRANSITIONS and routes/api.php).
+// (same rules as App\Models\Article::TRANSITIONS and routes/api.php). Review is one decision, like other publishing
+// platforms (owner's request, 2026-12-16): publish (with one confirmation of the media policy checklist), ask for
+// changes or reject. The compliance check and the review form stay as optional tools further down.
 const ACTIONS = [
-  { key: 'edit', icon: 'tabler:edit', ability: 'update', when: EDITABLE },
-  { key: 'submit', icon: 'tabler:send', ability: 'update', when: ['draft', 'revision_required'], confirm: true },
-  { key: 'compliance', icon: 'tabler:shield-check', ability: 'update', when: EDITABLE },
-  { key: 'review', icon: 'tabler:clipboard-check', ability: 'manage', when: ['in_review'] },
-  // Approving goes through the publishing checklist of the media policy (PolicyChecklistDialog).
-  { key: 'approve', icon: 'tabler:circle-check', ability: 'manage', when: ['in_review'], checklist: true },
+  { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['in_review', 'approved'], confirm: true },
   { key: 'revise', icon: 'tabler:file-pencil', ability: 'manage', when: ['in_review'], reason: true },
   { key: 'reject', icon: 'tabler:circle-x', ability: 'manage', when: ['in_review'], reason: true },
-  { key: 'publish', icon: 'tabler:world-upload', ability: 'manage', when: ['approved'], confirm: true },
+  { key: 'edit', icon: 'tabler:edit', ability: 'update', when: EDITABLE },
+  { key: 'submit', icon: 'tabler:send', ability: 'update', when: ['draft', 'revision_required'], confirm: true },
   { key: 'withdraw', icon: 'tabler:eye-off', ability: 'manage', when: ['published'], reason: true },
   { key: 'restore', icon: 'tabler:arrow-back-up', ability: 'manage', when: ['withdrawn'], confirm: true },
+  { key: 'review', icon: 'tabler:clipboard-check', ability: 'manage', when: ['in_review'] },
+  { key: 'compliance', icon: 'tabler:shield-check', ability: 'update', when: EDITABLE },
   // AI translates a published article into a draft of the other community (none yet, staff of both communities).
   {
     key: 'translate',
@@ -152,7 +152,7 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
     } else if (action.key === 'review') {
       setReviewTarget(article)
     } else if (action.key === 'publish' && !article.policyCheckedAt) {
-      // Approved before the publishing checklist existed: the editor ticks it now.
+      // Straight from review (or approved before the checklist existed): the editor confirms the checklist now.
       setPending({ action: { ...action, confirm: false, checklist: true }, article })
     } else if (action.key === 'publish' && article.publishedAt) {
       // Published before: ask for an optional note on what changed instead of a plain confirmation.
@@ -303,7 +303,22 @@ const ArticlesList = ({ titleKey, subtitleKey, fixedStatus = null, fixedKind = n
       label: t('admin.common.actions'),
       align: 'right',
       render: article => (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>
+          {available(article)
+            .filter(action => action.key === 'publish')
+            .map(action => (
+              <Button
+                key={action.key}
+                size='small'
+                variant='tonal'
+                color='success'
+                startIcon={<Icon icon={action.icon} fontSize='1rem' />}
+                onClick={() => startAction(action, article)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('admin.content.action.publish')}
+              </Button>
+            ))}
           <IconButton size='small' aria-label={t('admin.content.action.view')} onClick={() => openDetails(article)}>
             <Icon icon='tabler:eye' fontSize='1.25rem' />
           </IconButton>

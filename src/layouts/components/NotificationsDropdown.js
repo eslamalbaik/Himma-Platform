@@ -38,6 +38,7 @@ const KIND_META = {
   },
   tenant_suspended: { icon: 'tabler:building-off', color: 'error', href: () => '/admin/tenants/' },
   join_request: { icon: 'tabler:building-plus', color: 'info', href: () => '/admin/tenants/requests/' },
+  article_submitted: { icon: 'tabler:article', color: 'warning', href: () => '/admin/content/review/' },
   review_assigned: {
     icon: 'tabler:clipboard-check',
     color: 'info',

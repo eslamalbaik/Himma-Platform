@@ -19,69 +19,56 @@ import Typography from '@mui/material/Typography'
 // ** Third Party Imports
 import { useTranslation } from 'react-i18next'
 
-// ** Views
-import ArticleMediaPolicy from 'src/views/site/disclosure/ArticleMediaPolicy'
-
-// The editor's publishing checklist (editorial and media policy, 2026-12-13): before approving, every item the
-// article needs (`requiredPolicyItems`, from App\Models\Article) is confirmed. A declaration that forbids publishing
-// (`policyBlocker`: pending consent, children without their guardian's consent, ...) is shown and blocks it.
+// The editor's confirmation before publishing (editorial and media policy, 2026-12-13, made one tick on the owner's
+// request of 2026-12-16): one box confirms every checklist item the article needs (`requiredPolicyItems`, from
+// App\Models\Article), which are listed under it. A declaration that forbids publishing (`policyBlocker`: pending
+// consent, children without their guardian's consent, ...) is shown and blocks it.
 const PolicyChecklistDialog = ({ open, article, confirmLabel, submitting, errorCode, onConfirm, onClose }) => {
   const { t } = useTranslation()
-  const [ticked, setTicked] = useState([])
+  const [confirmed, setConfirmed] = useState(false)
 
   useEffect(() => {
-    if (open) setTicked([])
+    if (open) setConfirmed(false)
   }, [open, article])
 
   const items = article?.requiredPolicyItems || []
   const blocker = article?.policyBlocker
-  const complete = items.every(item => ticked.includes(item))
-
-  const toggle = item =>
-    setTicked(current => (current.includes(item) ? current.filter(value => value !== item) : [...current, item]))
 
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth='sm' fullWidth>
-      <DialogTitle>{t('policy.checklist.title')}</DialogTitle>
+      <DialogTitle>{t('policy.checklist.publishTitle')}</DialogTitle>
       <DialogContent>
         {errorCode ? (
           <Alert severity='error' sx={{ mb: 4 }}>
             {t(`errors.${errorCode}`)}
           </Alert>
         ) : null}
-        <Typography variant='body2' sx={{ color: 'text.secondary', mb: 2 }} dir='auto'>
+        <Typography sx={{ fontWeight: 600, mb: 4 }} dir='auto'>
           {article?.title}
         </Typography>
         {blocker ? (
           <Alert severity='warning' sx={{ mb: 4 }}>
             {t(`errors.${blocker}`)}
           </Alert>
-        ) : (
-          <Alert severity='info' sx={{ mb: 4 }}>
-            {t('policy.checklist.hint')}{' '}
-            <Link href='/policies/editors' target='_blank' style={{ color: 'inherit', fontWeight: 600 }}>
-              {t('policies.readGuide')}
-            </Link>
-          </Alert>
-        )}
-        <ArticleMediaPolicy article={article} sx={{ mb: 4 }} />
-        {items.map(item => (
-          <Box key={item} sx={{ py: 1 }}>
-            <FormControlLabel
-              disabled={Boolean(blocker)}
-              control={<Checkbox checked={ticked.includes(item)} onChange={() => toggle(item)} />}
-              label={
-                <Box>
-                  <Typography sx={{ fontWeight: 500 }}>{t(`policy.check.${item}.label`)}</Typography>
-                  <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                    {t(`policy.check.${item}.hint`)}
-                  </Typography>
-                </Box>
-              }
-              sx={{ alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
-            />
-          </Box>
-        ))}
+        ) : null}
+        <FormControlLabel
+          disabled={Boolean(blocker)}
+          control={<Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />}
+          label={<Typography sx={{ fontWeight: 500 }}>{t('policy.checklist.confirmAll')}</Typography>}
+        />
+        <Box component='ul' sx={{ mt: 1, mb: 2, ps: 6, color: 'text.secondary' }}>
+          {items.map(item => (
+            <Typography component='li' variant='body2' key={item}>
+              {t(`policy.check.${item}.label`)}
+            </Typography>
+          ))}
+        </Box>
+        <Typography variant='caption' sx={{ color: 'text.disabled' }}>
+          {t('policy.checklist.recorded')}{' '}
+          <Link href='/policies/editors' target='_blank' style={{ color: 'inherit', fontWeight: 600 }}>
+            {t('policies.readGuide')}
+          </Link>
+        </Typography>
       </DialogContent>
       <DialogActions sx={{ px: 6, pb: 6 }}>
         <Button variant='tonal' color='secondary' onClick={onClose} disabled={submitting}>
@@ -89,8 +76,8 @@ const PolicyChecklistDialog = ({ open, article, confirmLabel, submitting, errorC
         </Button>
         <Button
           variant='contained'
-          onClick={() => onConfirm(ticked)}
-          disabled={submitting || !complete || Boolean(blocker)}
+          onClick={() => onConfirm(items)}
+          disabled={submitting || !confirmed || Boolean(blocker)}
         >
           {confirmLabel}
         </Button>

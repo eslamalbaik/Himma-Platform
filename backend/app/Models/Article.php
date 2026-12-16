@@ -98,13 +98,14 @@ class Article extends Model
         'is_sponsored', 'sponsor_name', 'ai_use', 'sources',
     ];
 
-    // Which status each workflow action starts from, and where it leads.
+    // Which status each workflow action starts from, and where it leads. An editor publishes straight from review
+    // (one step, like other publishing platforms, owner's request 2026-12-16); approving first stays possible.
     public const TRANSITIONS = [
         'submit' => [['draft', 'revision_required'], 'in_review'],
         'approve' => [['in_review'], 'approved'],
         'revise' => [['in_review'], 'revision_required'],
         'reject' => [['in_review'], 'rejected'],
-        'publish' => [['approved'], 'published'],
+        'publish' => [['in_review', 'approved'], 'published'],
         'withdraw' => [['published'], 'withdrawn'],
         'restore' => [['withdrawn'], 'in_review'],
     ];
