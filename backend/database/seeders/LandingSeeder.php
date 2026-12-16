@@ -40,10 +40,10 @@ class LandingSeeder extends Seeder
                 'name_en' => 'Free Plan', 'name_ar' => 'الباقة المجانية', 'price' => 0, 'yearly' => null, 'order' => 0,
                 'badge' => ['البداية السريعة', 'Quick start'], 'theme' => 'light', 'featured' => false,
                 'description' => [
-                    'ابدأ الكتابة والنشر على هينه مجاناً، واقرأ المجلة وتابع الكتّاب.',
+                    'ابدأ الكتابة والنشر على هينه مجانا، واقرأ المجلة وتابع الكتّاب.',
                     'Write and publish on Hinnah for free, read the magazine and follow writers.',
                 ],
-                'cta' => ['ابدأ مجاناً', 'Start for free', '/register'],
+                'cta' => ['ابدأ مجانا', 'Start for free', '/register'],
                 'groups' => [
                     $this->group('الخدمات المشمولة', 'Included services', [
                         ['ملف شخصي للكاتب.', 'A writer profile.', true],
@@ -69,7 +69,7 @@ class LandingSeeder extends Seeder
                 'groups' => [
                     $this->group('الخدمات المشمولة', 'Included services', [
                         ['كتابة وتحرير المقالات.', 'Writing and editing articles.', true],
-                        ['نشر المقالات رقمياً.', 'Publishing articles digitally.', true],
+                        ['نشر المقالات رقميا.', 'Publishing articles digitally.', true],
                         ['نشر الفيديوهات.', 'Publishing videos.', true],
                         ['تصميم المنشورات.', 'Designing posts.', true],
                         ['نشر الأخبار والإعلانات.', 'Publishing news and announcements.', true],
@@ -115,7 +115,7 @@ class LandingSeeder extends Seeder
                         ['نشر الفيديوهات والتقارير المرئية.', 'Publishing videos and video reports.', true],
                         ['إعداد الحلقات والبرامج الإعلامية.', 'Preparing episodes and media programmes.', true],
                         ['تنظيم البث المباشر والتغطيات.', 'Organising live broadcasts and coverage.', true],
-                        ['نشر المجلة إلكترونياً.', 'Publishing the magazine online.', true],
+                        ['نشر المجلة إلكترونيا.', 'Publishing the magazine online.', true],
                         ['أرشفة الأعداد والإصدارات السابقة.', 'Archiving past issues and publications.', true],
                         ['تصميم الإعلانات والمواد الترويجية.', 'Designing advertisements and promotional material.', true],
                         ['إعداد تقارير المشاهدات والتفاعل.', 'Preparing views and engagement reports.', true],
@@ -157,12 +157,12 @@ class LandingSeeder extends Seeder
     {
         // [author ar, author en, role ar, role en, quote ar, quote en, rating, color]
         $rows = [
-            ['عمر س.', 'Omar S.', 'صيدلاني سريري', 'Clinical pharmacist', 'كان مستوى التدريب الاحترافي وأسئلة الاختبار استثنائياً وواقعياً.', 'The professional training and the exam questions were exceptional and realistic.', 5, '#5F0118'],
-            ['د. سارة م.', 'Dr. Sara M.', 'صيدلانية مستشفى', 'Hospital pharmacist', 'أخيراً شريك تعليمي يركز على الفهم العميق وليس الحفظ عن ظهر قلب — والثقة.', 'Finally a learning partner that focuses on deep understanding, not memorizing — and confidence.', 5, '#7D1A33'],
+            ['عمر س.', 'Omar S.', 'صيدلاني سريري', 'Clinical pharmacist', 'كان مستوى التدريب الاحترافي وأسئلة الاختبار استثنائيا وواقعيا.', 'The professional training and the exam questions were exceptional and realistic.', 5, '#5F0118'],
+            ['د. سارة م.', 'Dr. Sara M.', 'صيدلانية مستشفى', 'Hospital pharmacist', 'أخيرا شريك تعليمي يركز على الفهم العميق وليس الحفظ عن ظهر قلب — والثقة.', 'Finally a learning partner that focuses on deep understanding, not memorizing — and confidence.', 5, '#7D1A33'],
             ['خالد جودت', 'Khaled Jawdat', 'طالب صيدلة', 'Pharmacy student', 'اسامة التميمي عم الجميع', 'Great teaching by Osama, for everyone.', 4, '#383838'],
             ['ماجدة أحمد', 'Magda Ahmed', 'صيدلانية', 'Pharmacist', 'كل الاحترام للمعلمين', 'All respect to the teachers.', 5, '#8C5A2B'],
             ['ياسمين ابراهيم', 'Yasmin Ibrahim', 'صيدلانية', 'Pharmacist', 'الله يجزيكم الخير', 'May God reward you.', 4, '#7D1A33'],
-            ['ليلى هـ.', 'Layla H.', 'صيدلانية مرخصة', 'Licensed pharmacist', 'غيرت أكاديمية بروميتريك طريقة دراستي تماماً، وتجاوزت امتحان الترخيص من المحاولة الأولى.', 'This academy completely changed how I study, and I passed the licensing exam on my first attempt.', 5, '#A3485F'],
+            ['ليلى هـ.', 'Layla H.', 'صيدلانية مرخصة', 'Licensed pharmacist', 'غيرت أكاديمية بروميتريك طريقة دراستي تماما، وتجاوزت امتحان الترخيص من المحاولة الأولى.', 'This academy completely changed how I study, and I passed the licensing exam on my first attempt.', 5, '#A3485F'],
             ['أحمد م.', 'Ahmed M.', 'صيدلاني مرخص', 'Licensed pharmacist', 'برنامج الإعداد أعطاني الثقة الكاملة قبل الاختبار، ونجحت بامتياز.', 'The preparation program gave me full confidence before the exam, and I passed with distinction.', 5, '#383838'],
             ['نورة ع.', 'Noura A.', 'صيدلانية', 'Pharmacist', 'المحتوى منظم ومركّز — لا وقت ضائع كل ثانية لها قيمة.', 'The content is organized and focused — no wasted time, every second counts.', 5, '#A3485F'],
             ['فيصل ر.', 'Faisal R.', 'صيدلاني سريري', 'Clinical pharmacist', 'تجربة تعلم احترافية من أول يوم حتى آخر يوم، أنصح بها كل صيدلاني.', 'A professional learning experience from the first day to the last. I recommend it to every pharmacist.', 5, '#8C5A2B'],
