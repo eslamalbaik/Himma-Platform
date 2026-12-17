@@ -17,10 +17,8 @@ import Button from '@mui/material/Button'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import CardContent from '@mui/material/CardContent'
-import LinearProgress from '@mui/material/LinearProgress'
 
 // ** Third Party Imports
-import axios from 'axios'
 import { useTranslation } from 'react-i18next'
 
 // ** Hooks
@@ -28,6 +26,8 @@ import { useAuth } from 'src/hooks/useAuth'
 
 // ** Components
 import Icon from 'src/@core/components/icon'
+import AiLivePreview from 'src/views/ai/AiLivePreview'
+import streamAi from 'src/views/ai/streamAi'
 
 const KnowledgeAssistant = ({ language }) => {
   const { t } = useTranslation()
@@ -35,19 +35,25 @@ const KnowledgeAssistant = ({ language }) => {
   const router = useRouter()
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState(null)
+  const [cached, setCached] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState('')
   const [error, setError] = useState(null)
 
-  const ask = text => {
+  // The answer is shown while it is written (streamed); `fresh` asks again instead of the saved answer.
+  const ask = (text, fresh = false) => {
     const q = (text ?? question).trim()
     if (q.length < 3) return
     setQuestion(q)
     setBusy(true)
     setError(null)
-    axios
-      .post('/api/public/repository/ask', { question: q, language })
-      .then(({ data }) => setAnswer(data.data.result))
-      .catch(err => setError(err.response?.data?.error?.code || 'network_error'))
+    setPreview('')
+    streamAi('/api/public/repository/ask', { question: q, language, ...(fresh ? { fresh: true } : {}) }, setPreview)
+      .then(data => {
+        setAnswer(data.result)
+        setCached(Boolean(data.cached))
+      })
+      .catch(err => setError(err.message || 'network_error'))
       .finally(() => setBusy(false))
   }
 
@@ -108,10 +114,7 @@ const KnowledgeAssistant = ({ language }) => {
 
         {busy ? (
           <Box sx={{ mt: 4 }}>
-            <Typography variant='body2' sx={{ color: 'text.secondary', mb: 1 }}>
-              {t('repository.assistant.thinking')}
-            </Typography>
-            <LinearProgress />
+            <AiLivePreview text={preview} waitingLabel={t('repository.assistant.thinking')} />
           </Box>
         ) : null}
         {error ? (
@@ -156,9 +159,15 @@ const KnowledgeAssistant = ({ language }) => {
                 </Box>
               </Box>
             ) : null}
-            <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', mt: 4 }}>
-              {t('repository.assistant.note')}
-            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mt: 4 }}>
+              <Typography variant='caption' sx={{ color: 'text.secondary', flex: 1 }}>
+                {t('repository.assistant.note')}
+                {cached ? ` ${t('ai.cached')}` : ''}
+              </Typography>
+              <Button size='small' variant='text' onClick={() => ask(question, true)}>
+                {t('ai.again')}
+              </Button>
+            </Box>
           </Box>
         ) : null}
       </CardContent>

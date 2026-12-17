@@ -19,7 +19,9 @@ class AiAdditionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.5-flash']);
+        config(['services.gemini.key' => 'test-key']);
+        // A test must never reach the real Gemini.
+        Http::preventStrayRequests();
     }
 
     private function fakeGemini(array $answer): void
@@ -91,6 +93,11 @@ class AiAdditionsTest extends TestCase
         $this->postJson('/api/admin/ai/run', ['task' => 'rights', 'articleId' => $open->cuid])->assertOk();
         Http::assertSent(fn ($request) => str_contains($request['contents'][0]['parts'][0]['text'], 'كتاب القراءة https://example.com/book'));
         $this->assertSame(3, AiUsage::where('user_id', $editor->id)->where('task', 'rights')->count());
+
+        // The articles' fingerprints are cached, but an edited article is read again: its new text no longer matches.
+        $open->update(['body' => 'نص آخر مختلف كليا عن الأول لا يشترك معه في أي جملة من الجمل السابقة أبدا']);
+        $this->postJson('/api/admin/ai/run', ['task' => 'rights', 'title' => 'نص', 'body' => self::TEXT])
+            ->assertOk()->assertJsonCount(0, 'data.result.matches');
     }
 
     public function test_members_build_a_worksheet_from_their_story(): void

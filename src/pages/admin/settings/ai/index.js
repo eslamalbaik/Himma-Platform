@@ -117,14 +117,16 @@ const AiSettingsPage = () => {
                 select
                 fullWidth
                 label={t('admin.settings.ai.model')}
+                helperText={t('admin.settings.ai.modelHelp')}
                 value={values.model}
                 onChange={e => set('model', e.target.value)}
                 disabled={!canUpdate}
                 SelectProps={{ dir: 'ltr' }}
               >
+                {/* The lite models answer in seconds, the others take up to a minute or more (measured 2026-12-17). */}
                 {values.models.map(model => (
                   <MenuItem key={model} value={model} dir='ltr'>
-                    {model}
+                    {model} · {t(model.includes('-lite') ? 'admin.settings.ai.fast' : 'admin.settings.ai.slow')}
                   </MenuItem>
                 ))}
               </CustomTextField>

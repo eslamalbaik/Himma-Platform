@@ -34,8 +34,13 @@ class AiAssistant
     // draft there (App\Support\ArticleTranslation). On whenever AI is, like the knowledge assistant.
     public const TRANSLATE_TASK = 'translate';
 
-    // Models the owner can pick in Settings → AI (checked against the key on 2026-12-05).
-    public const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-pro-latest'];
+    // Models the owner can pick in Settings → AI (checked against the key on 2026-12-05, 3.1 lite added 2026-12-17).
+    // Measured 2026-12-17: 3.1 lite answered a summary in about 2 s every time, 3.5 lite in 2 to 8 s or was busy,
+    // `gemini-3.5-flash` took 60 to 120 s and `gemini-flash-latest` did not answer within 120 s.
+    public const MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-pro-latest'];
+
+    // The model used until the owner picks one (owner's request, 2026-12-17: answers as fast as possible).
+    public const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 
     // The ten items of the pre-review check, in the order of §8.2.
     public const PRECHECK_ITEMS = [
@@ -70,7 +75,7 @@ class AiAssistant
     {
         return [
             'enabled' => true,
-            'model' => config('services.gemini.model'),
+            'model' => self::DEFAULT_MODEL,
             'membersEnabled' => true,
             'dailyLimit' => 50,
             'tasks' => self::TASKS,
@@ -81,8 +86,7 @@ class AiAssistant
     {
         $settings = Setting::group('ai', self::settingsDefaults());
         if (! in_array($settings['model'], self::MODELS, true)) {
-            $settings['model'] = in_array(config('services.gemini.model'), self::MODELS, true)
-                ? config('services.gemini.model') : self::MODELS[0];
+            $settings['model'] = self::DEFAULT_MODEL;
         }
         $settings['tasks'] = array_values(array_intersect(self::TASKS, (array) $settings['tasks']));
 
@@ -106,11 +110,12 @@ class AiAssistant
 
     /**
      * Runs one task and logs it. $input: title, body (plain text), language (`ar|en`), article (optional),
-     * community, source (`admin|member`).
+     * community, source (`admin|member`). `$onText` receives the answer's JSON text as it is written (see
+     * App\Ai\Gemini::json); `$fresh` asks the model again instead of reusing the same request's answer.
      *
      * @throws AiException
      */
-    public static function run(User $user, string $task, array $input): array
+    public static function run(User $user, string $task, array $input, ?callable $onText = null, bool $fresh = false): array
     {
         $settings = self::settings();
 
@@ -147,7 +152,7 @@ class AiAssistant
         ];
 
         try {
-            $answer = Gemini::json($settings['model'], self::system($input['language']), $prompt, $schema);
+            $answer = Gemini::json($settings['model'], self::system($input['language']), $prompt, $schema, $onText, $fresh);
         } catch (AiException $e) {
             AiUsage::create($usage + [
                 'status' => 'failed', 'error_code' => $e->errorCode, 'duration_ms' => self::since($started),
@@ -171,6 +176,8 @@ class AiAssistant
             'model' => $answer['model'],
             'language' => $input['language'],
             'readingMinutes' => self::readingMinutes($input['body']),
+            // The same request was answered a moment ago: no new model run (and no tokens).
+            'cached' => $answer['cached'],
             'result' => $result,
         ];
     }
@@ -216,6 +223,12 @@ class AiAssistant
         return ['type' => 'ARRAY', 'description' => $description, 'items' => ['type' => 'STRING']] + ($max ? ['maxItems' => $max] : []);
     }
 
+    // A list of at most $max items: the bound keeps the answer, and so the wait, short.
+    private static function list(int $max, array $items): array
+    {
+        return ['type' => 'ARRAY', 'items' => $items, 'maxItems' => $max];
+    }
+
     private static function object(array $properties): array
     {
         return ['type' => 'OBJECT', 'properties' => $properties, 'required' => array_keys($properties)];
@@ -234,7 +247,7 @@ class AiAssistant
         return match ($task) {
             'titles' => [
                 "Suggest five strong titles, each with a subtitle, for this article. Keep them accurate to its content.\n\n$text",
-                self::object(['titles' => ['type' => 'ARRAY', 'items' => self::object(['title' => ['type' => 'STRING'], 'subtitle' => ['type' => 'STRING']])]]),
+                self::object(['titles' => self::list(5, self::object(['title' => ['type' => 'STRING'], 'subtitle' => ['type' => 'STRING']]))]),
             ],
             'improve' => [
                 'Improve the language of this text: grammar, spelling, punctuation, word choice and flow. Keep the meaning, the '
@@ -261,12 +274,12 @@ class AiAssistant
             'quiz' => [
                 'Write five multiple-choice questions that check a reader understood this article. Each has four options, '
                 ."the index (0 to 3) of the right one, and a one-sentence explanation.\n\n$text",
-                self::object(['questions' => ['type' => 'ARRAY', 'items' => self::object([
+                self::object(['questions' => self::list(5, self::object([
                     'question' => ['type' => 'STRING'],
                     'options' => self::strings('Four options', 4),
                     'answerIndex' => ['type' => 'INTEGER'],
                     'explanation' => ['type' => 'STRING'],
-                ])]]),
+                ]))]),
             ],
             'precheck' => [
                 'Check this article before it is sent to a human editor. For each item give pass, warn or fail with a short '
@@ -277,11 +290,11 @@ class AiAssistant
                 ."writer), and a one-sentence summary.\n\n$text",
                 self::object([
                     'result' => self::enum(self::PRECHECK_RESULTS),
-                    'items' => ['type' => 'ARRAY', 'items' => self::object([
+                    'items' => self::list(count(self::PRECHECK_ITEMS), self::object([
                         'item' => self::enum(self::PRECHECK_ITEMS),
                         'status' => self::enum(['pass', 'warn', 'fail']),
                         'note' => ['type' => 'STRING'],
-                    ])],
+                    ])),
                     'summary' => ['type' => 'STRING'],
                 ]),
             ],
@@ -294,17 +307,17 @@ class AiAssistant
                 self::object([
                     'level' => ['type' => 'STRING'],
                     'objectives' => self::strings('Learning objectives', 4),
-                    'activities' => ['type' => 'ARRAY', 'items' => self::object([
+                    'activities' => self::list(3, self::object([
                         'title' => ['type' => 'STRING'],
                         'steps' => self::strings('Numbered steps', 6),
                         'minutes' => ['type' => 'INTEGER'],
                         'materials' => ['type' => 'STRING'],
-                    ])],
-                    'questions' => ['type' => 'ARRAY', 'items' => self::object([
+                    ])),
+                    'questions' => self::list(8, self::object([
                         'type' => self::enum(self::WORKSHEET_TYPES),
                         'question' => ['type' => 'STRING'],
                         'answer' => ['type' => 'STRING'],
-                    ])],
+                    ])),
                 ]),
             ],
             'review' => [
@@ -315,12 +328,12 @@ class AiAssistant
                 .'text, why it is a problem and a suggested fix. Do not report matters of taste. Then the overall result: '
                 ."clean (nothing to fix), minor or major, and a one-sentence summary.\n\n$text",
                 self::object([
-                    'findings' => ['type' => 'ARRAY', 'items' => self::object([
+                    'findings' => self::list(15, self::object([
                         'type' => self::enum(self::REVIEW_TYPES),
                         'excerpt' => ['type' => 'STRING'],
                         'explanation' => ['type' => 'STRING'],
                         'suggestion' => ['type' => 'STRING'],
-                    ])],
+                    ])),
                     'result' => self::enum(self::REVIEW_RESULTS),
                     'summary' => ['type' => 'STRING'],
                 ]),
@@ -332,12 +345,12 @@ class AiAssistant
                 .'taken from another work without saying so. Then the overall result: pass, warn or fail, and a one-sentence '
                 ."summary. The sources the writer listed:\n".self::sourcesList($input)."\n\n$text",
                 self::object([
-                    'quotes' => ['type' => 'ARRAY', 'items' => self::object([
+                    'quotes' => self::list(15, self::object([
                         'quote' => ['type' => 'STRING'],
                         'attributed' => ['type' => 'BOOLEAN'],
                         'source' => ['type' => 'STRING'],
                         'note' => ['type' => 'STRING'],
-                    ])],
+                    ])),
                     'unattributed' => self::strings('Passages that read as borrowed without a source', 8),
                     'result' => self::enum(self::RIGHTS_RESULTS),
                     'summary' => ['type' => 'STRING'],
@@ -378,10 +391,10 @@ class AiAssistant
                     'title' => ['type' => 'STRING'],
                     'theme' => ['type' => 'STRING'],
                     'intro' => ['type' => 'STRING'],
-                    'nominations' => ['type' => 'ARRAY', 'items' => self::object([
+                    'nominations' => self::list(count(self::NOMINATIONS), self::object([
                         'category' => self::enum(self::NOMINATIONS), 'articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING'],
-                    ])],
-                    'articles' => ['type' => 'ARRAY', 'items' => self::object(['articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING']])],
+                    ])),
+                    'articles' => self::list(20, self::object(['articleId' => ['type' => 'STRING'], 'reason' => ['type' => 'STRING']])),
                 ]),
             ],
             'translate' => [

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Site;
 
 use App\Ai\AiAssistant;
 use App\Ai\AiException;
+use App\Ai\AiStream;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Site\RepositoryAskRequest;
 use App\Models\Article;
@@ -89,16 +90,26 @@ class RepositoryController extends Controller
             'candidates' => $candidates,
         ];
 
-        try {
-            $answer = AiAssistant::run($user, 'knowledge', $input);
-        } catch (AiException $e) {
-            $this->audit($request, 'ai.failed', null, $e->errorCode);
+        $execute = function (?callable $onText) use ($request, $user, $input) {
+            try {
+                $answer = AiAssistant::run($user, 'knowledge', $input, $onText, $request->boolean('fresh'));
+            } catch (AiException $e) {
+                $this->audit($request, 'ai.failed', null, $e->errorCode);
+                throw $e;
+            }
+            $this->audit($request, 'ai.used', $answer['id']);
 
+            return $answer;
+        };
+
+        if (AiStream::wanted($request)) {
+            return AiStream::response($execute);
+        }
+        try {
+            return $this->item($execute(null));
+        } catch (AiException $e) {
             return $this->error($e->errorCode, $e->status);
         }
-        $this->audit($request, 'ai.used', $answer['id']);
-
-        return $this->item($answer);
     }
 
     // The signed-in reader's saved articles are the repository with `saved=1`; these add and remove one.

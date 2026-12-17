@@ -31,7 +31,8 @@ const config = {
     }
   },
 
-  // AI Center runs (Gemini) can take longer than the proxy's default 30 s.
+  // AI Center runs (Gemini) are streamed and usually end in seconds, but one that falls back across models can
+  // take longer than the proxy's default 30 s.
   experimental: {
     proxyTimeout: 120000
   },

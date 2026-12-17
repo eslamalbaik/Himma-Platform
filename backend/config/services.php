@@ -28,11 +28,10 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
-    // Google Gemini for the AI Center (App\Ai\Gemini). The key lives in .env only; the model can be changed in
-    // Settings → AI (one of App\Ai\AiAssistant::MODELS).
+    // Google Gemini for the AI Center (App\Ai\Gemini). The key lives in .env only; the model is picked in
+    // Settings → AI (App\Ai\AiAssistant::MODELS; until then DEFAULT_MODEL, the fastest).
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
         'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 90),
     ],

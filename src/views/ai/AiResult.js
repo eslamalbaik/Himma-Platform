@@ -1,6 +1,6 @@
 // Shows the answer of one AI Center task (App\Ai\AiAssistant). Used in the AI Center (`/admin/ai-agent`) and in
 // the writer's assistant (`/write`). `onApply(field, value)` (optional) puts a suggestion into the form:
-// title, summary, body or sectionId.
+// title, summary, body or sectionId. `onAgain` (optional) asks the model for a new answer instead of the saved one.
 
 // ** MUI Imports
 import Alert from '@mui/material/Alert'
@@ -81,7 +81,7 @@ const worksheetText = (result, t) =>
     ...(result.questions || []).map((q, i) => `${i + 1}. ${q.answer}`)
   ].join('\n')
 
-const AiResult = ({ answer, onApply }) => {
+const AiResult = ({ answer, onApply, onAgain }) => {
   const { t } = useTranslation()
   if (!answer) return null
   const { task, result } = answer
@@ -481,6 +481,12 @@ const AiResult = ({ answer, onApply }) => {
           <Typography variant='caption'>{t('ai.readingMinutes', { count: answer.readingMinutes })}</Typography>
         ) : null}
         <Typography variant='caption'>{t('ai.model', { model: answer.model })}</Typography>
+        {answer.cached ? <Typography variant='caption'>{t('ai.cached')}</Typography> : null}
+        {onAgain ? (
+          <Button size='small' variant='text' onClick={onAgain} sx={{ ms: 'auto', py: 0 }}>
+            {t('ai.again')}
+          </Button>
+        ) : null}
       </Box>
     </Box>
   )

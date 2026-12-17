@@ -97,7 +97,9 @@ class RepositoryTest extends TestCase
 
     public function test_the_knowledge_assistant_answers_from_the_repository_only(): void
     {
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.5-flash']);
+        config(['services.gemini.key' => 'test-key']);
+        // A test must never reach the real Gemini.
+        Http::preventStrayRequests();
         $article = $this->published(['title' => 'القراءة اليومية', 'summary' => 'القراءة كل يوم تبني العقل.']);
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
             'candidates' => [['content' => ['parts' => [['text' => json_encode([
@@ -121,5 +123,14 @@ class RepositoryTest extends TestCase
 
         $this->postJson('/api/public/repository/ask', ['question' => 'سؤال عن الفضاء البعيد'])->assertStatus(422)
             ->assertJsonPath('error.code', 'ai_no_articles');
+
+        // Streamed: the answer arrives part by part, then the finished answer with only real articles.
+        $streamed = $this->postJson('/api/public/repository/ask', ['question' => 'ما فائدة القراءة اليومية؟', 'fresh' => true], ['Accept' => 'text/event-stream'])
+            ->assertOk()->streamedContent();
+        $events = array_map(fn ($block) => json_decode(substr($block, strlen('data: ')), true), explode("\n\n", trim($streamed)));
+        $this->assertSame('text', $events[0]['type']);
+        $this->assertSame('done', end($events)['type']);
+        $this->assertSame([$article->cuid], array_column(end($events)['data']['result']['articles'], 'id'));
+        $this->assertSame(2, AiUsage::where('user_id', $member->id)->where('status', 'ok')->count());
     }
 }

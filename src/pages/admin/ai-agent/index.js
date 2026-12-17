@@ -32,6 +32,7 @@ import CustomTextField from 'src/@core/components/mui/text-field'
 import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
 import Icon from 'src/@core/components/icon'
 import { AbilityContext } from 'src/layouts/components/acl/Can'
+import AiLivePreview from 'src/views/ai/AiLivePreview'
 import AiResult from 'src/views/ai/AiResult'
 import ListenButton from 'src/views/ai/ListenButton'
 import useAiRun from 'src/views/ai/useAiRun'
@@ -65,7 +66,7 @@ const AiCenterPage = () => {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [figures, setFigures] = useState(null)
-  const { answer, errorCode, running, run, clear } = useAiRun('/api/admin/ai/run')
+  const { answer, errorCode, running, preview, run, clear } = useAiRun('/api/admin/ai/run')
 
   useEffect(() => {
     axios
@@ -289,18 +290,16 @@ const AiCenterPage = () => {
                       </Alert>
                     ) : null}
                     {running ? (
-                      <Box sx={{ textAlign: 'center', py: 8 }}>
-                        <HinnahLoader size={48} />
-                        <Typography variant='body2' sx={{ color: 'text.secondary', mt: 2 }}>
-                          {t('ai.running')}
-                        </Typography>
-                      </Box>
+                      <AiLivePreview text={preview} />
                     ) : answer ? (
                       <>
                         <Alert severity='info' icon={false} sx={{ mb: 4 }}>
                           {t('ai.disclaimer')}
                         </Alert>
-                        <AiResult answer={answer} />
+                        <AiResult
+                          answer={answer}
+                          onAgain={canRun ? () => run(answer.task, needsText ? input : {}, { fresh: true }) : undefined}
+                        />
                       </>
                     ) : null}
                   </>

@@ -3,6 +3,7 @@
 namespace App\Ai;
 
 use App\Models\Article;
+use Illuminate\Support\Facades\Cache;
 
 // The rights reviewer's text similarity (owner's request, 2026-12-12): how much of a text is found word for word in
 // the community's published articles. Computed here, never by the model: the text is cut into runs of five words
@@ -32,27 +33,61 @@ final class Similarity
             return [];
         }
 
-        $matches = [];
-        Article::where('status', 'published')->whereIn('access_level', ['open', 'registered'])
+        $articles = Article::where('status', 'published')->whereIn('access_level', ['open', 'registered'])
             ->where('language', $community)->whereNotIn('id', array_filter($except))
             ->orderByDesc('published_at')->limit(self::MAX_ARTICLES)
-            ->get(['id', 'cuid', 'title', 'body'])
-            ->each(function (Article $article) use ($runs, &$matches) {
-                $shared = array_intersect_key($runs, self::runs($article->title."\n".$article->body));
-                $percent = (int) round(count($shared) / count($runs) * 100);
-                if ($percent >= self::MIN_PERCENT) {
-                    $matches[] = [
-                        'id' => $article->cuid,
-                        'title' => $article->title,
-                        'percent' => $percent,
-                        'excerpt' => self::excerpt($runs, $shared),
-                    ];
-                }
-            });
+            ->select(['id', 'cuid', 'title'])->selectRaw("MD5(CONCAT(title, CHAR(10), COALESCE(body, ''))) AS text_hash")->get();
+
+        $matches = [];
+        foreach (self::fingerprints($articles) as $id => $hashes) {
+            $shared = array_intersect_key($runs, $hashes);
+            $percent = (int) round(count($shared) / count($runs) * 100);
+            if ($percent >= self::MIN_PERCENT) {
+                $article = $articles->firstWhere('id', $id);
+                $matches[] = [
+                    'id' => $article->cuid,
+                    'title' => $article->title,
+                    'percent' => $percent,
+                    'excerpt' => self::excerpt($runs, $shared),
+                ];
+            }
+        }
 
         usort($matches, fn ($a, $b) => $b['percent'] <=> $a['percent']);
 
         return array_slice($matches, 0, self::MAX_MATCHES);
+    }
+
+    /**
+     * Each article's run hashes as [id => [hash => true]]. Working them out takes about 2 s for 500 long articles,
+     * so they are kept in the cache per article text (a hash the database works out) and only new or edited
+     * articles are read and cut again.
+     */
+    private static function fingerprints($articles): array
+    {
+        $keys = $articles->mapWithKeys(fn (Article $a) => [$a->id => "similarity:runs:{$a->id}:{$a->text_hash}"])->all();
+        $stored = $keys ? Cache::many(array_values($keys)) : [];
+
+        $fresh = [];
+        $missing = array_keys(array_filter($keys, fn ($key) => ! is_string($stored[$key] ?? null)));
+        foreach (array_chunk($missing, 100) as $ids) {
+            Article::whereIn('id', $ids)->get(['id', 'title', 'body'])->each(function (Article $a) use ($keys, &$fresh, &$stored) {
+                $packed = pack('N*', ...array_keys(self::runs($a->title."\n".$a->body)));
+                $fresh[$keys[$a->id]] = $stored[$keys[$a->id]] = $packed;
+            });
+        }
+        if ($fresh) {
+            Cache::putMany($fresh, now()->addDays(30));
+        }
+
+        $hashes = [];
+        foreach ($keys as $id => $key) {
+            if (is_string($stored[$key] ?? null)) {
+                $hashes[$id] = $stored[$key] === '' ? [] : array_fill_keys(unpack('N*', $stored[$key]), true);
+            }
+        }
+
+        return $hashes;
     }
 
     // The text's runs of five words, keyed by a hash of the normalized run, with the run as value.
@@ -60,8 +95,8 @@ final class Similarity
     {
         $words = preg_split('/\s+/u', self::normalize($text), -1, PREG_SPLIT_NO_EMPTY);
         $runs = [];
-        for ($i = 0; $i + self::WORDS <= count($words); $i++) {
-            $run = implode(' ', array_slice($words, $i, self::WORDS));
+        for ($i = 0, $last = count($words) - self::WORDS; $i <= $last; $i++) {
+            $run = $words[$i].' '.$words[$i + 1].' '.$words[$i + 2].' '.$words[$i + 3].' '.$words[$i + 4];
             $runs[crc32($run)] = $run;
         }
 

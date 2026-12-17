@@ -1,30 +1,32 @@
-// Runs one AI Center task (`POST /api/admin/ai/run` or `/api/me/ai/run`) and keeps the answer, the error code and
-// whether it is running.
+// Runs one AI Center task (`POST /api/admin/ai/run` or `/api/me/ai/run`) and keeps the answer, the error code,
+// whether it is running and, while it runs, the answer's text so far (`preview`, streamed: src/views/ai/streamAi).
 
 // ** React Imports
 import { useState } from 'react'
 
-// ** Third Party Imports
-import axios from 'axios'
+// ** Components
+import streamAi from 'src/views/ai/streamAi'
 
 const useAiRun = url => {
   const [answer, setAnswer] = useState(null)
   const [errorCode, setErrorCode] = useState(null)
   const [running, setRunning] = useState(null)
+  const [preview, setPreview] = useState('')
 
-  const run = (task, input) => {
+  // `fresh`: ask the model again rather than show the saved answer to the same request.
+  const run = (task, input, { fresh = false } = {}) => {
     setRunning(task)
     setErrorCode(null)
     setAnswer(null)
+    setPreview('')
 
-    return axios
-      .post(url, { task, ...input })
-      .then(({ data }) => setAnswer(data.data))
-      .catch(err => setErrorCode(err.response?.data?.error?.code || 'network_error'))
+    return streamAi(url, { task, ...input, ...(fresh ? { fresh: true } : {}) }, setPreview)
+      .then(setAnswer)
+      .catch(err => setErrorCode(err.message || 'network_error'))
       .finally(() => setRunning(null))
   }
 
-  return { answer, errorCode, running, run, clear: () => setAnswer(null) }
+  return { answer, errorCode, running, preview, run, clear: () => setAnswer(null) }
 }
 
 export default useAiRun

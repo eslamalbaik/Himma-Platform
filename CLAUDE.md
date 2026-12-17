@@ -253,7 +253,21 @@ Hinnah ships in two languages. Any code you add or change must work in both:
   "AI assistant" button in `/write` (`src/views/ai/AiAssistantDialog.js`; "Use" applies a title, summary, body or
   section). Shared result view `src/views/ai/AiResult.js`. Error codes `errors.ai_*`, texts `ai.*`, `admin.ai.*`,
   `admin.settings.ai.*`, `admin.reports.ai.*`; the policy text is `ai.policy`. Tests fake Gemini (`Http::fake`).
-  `next.config.js` raises the proxy timeout to 120 s because a run can take 5 to 30 s.
+  `next.config.js` raises the proxy timeout to 120 s (a run that falls back across models can take that long).
+  **Speed (owner's request, 2026-12-17: "answers in a fraction of a second"):** the default model is
+  `AiAssistant::DEFAULT_MODEL` = `gemini-3.1-flash-lite` (about 2 to 4 s a task; `gemini-3.5-flash` took 20 to 120 s,
+  measured 2026-12-17; Settings → AI marks each model fast or slow; `GEMINI_MODEL` in `.env` is no longer read).
+  `App\Ai\Gemini` uses `streamGenerateContent` (SSE) with the least thinking each model accepts (`Gemini::THINKING`),
+  hands over to the next fast model when one is busy or silent for 8 s (`FALLBACK_MODELS`, then the first once more,
+  within 100 s), and keeps every answer in the cache for 24 h by model, prompt and schema (`fresh: true` asks again;
+  a cached answer still writes its `ai_usages` row, with 0 tokens, and its audit row; `cached` in the answer). Output
+  lists are bounded (`maxItems`). A request with `Accept: text/event-stream` to `/api/admin/ai/run`, `/api/me/ai/run`
+  or `/api/public/repository/ask` gets the answer while it is written (`App\Ai\AiStream`: events `text`, `restart`,
+  `done`, `error`; `X-Accel-Buffering: no`); the UI reads it with `src/views/ai/streamAi.js` and shows the seconds
+  and the texts so far (`AiLivePreview`), then the result with «إجابة جديدة» (`ai.again`). The rights check's
+  similarity keeps each article's five-word hashes in the cache by a hash of its text (`Similarity::fingerprints`):
+  about 2 s for 500 articles before, 0.1 s after. Texts `ai.live.*`, `ai.again`, `ai.cached`,
+  `admin.settings.ai.modelHelp|fast|slow`.
 - **Multilingual assistant (المساعد متعدد اللغات، 2026-12-12):** a **published** article can get one copy in the other
   community, translated by Gemini (`AiAssistant::TRANSLATE_TASK` = `translate`, outside the task list like `knowledge`,
   on whenever AI is; the text keeps its marks). Shared logic `App\Support\ArticleTranslation`: the copy is a **draft**

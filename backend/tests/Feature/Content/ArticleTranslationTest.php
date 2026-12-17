@@ -20,7 +20,9 @@ class ArticleTranslationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.5-flash']);
+        config(['services.gemini.key' => 'test-key']);
+        // A test must never reach the real Gemini.
+        Http::preventStrayRequests();
     }
 
     private function fakeGemini(array $answer = self::ANSWER, int $status = 200): void

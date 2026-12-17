@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Ai;
 
 use App\Ai\AiAssistant;
 use App\Ai\AiException;
+use App\Ai\AiStream;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ai\AiRunRequest;
 use App\Models\AiUsage;
@@ -55,17 +56,27 @@ class AiCenterController extends Controller
             return $this->error('ai_text_required', 422);
         }
 
-        try {
-            $answer = AiAssistant::run($user, $task, $input);
-        } catch (AiException $e) {
-            $this->audit($request, $task, $article, null, $e->errorCode);
+        // `fresh`: ask the model again rather than reuse the answer to the same request.
+        $execute = function (?callable $onText) use ($request, $user, $task, $input, $article) {
+            try {
+                $answer = AiAssistant::run($user, $task, $input, $onText, $request->boolean('fresh'));
+            } catch (AiException $e) {
+                $this->audit($request, $task, $article, null, $e->errorCode);
+                throw $e;
+            }
+            $this->audit($request, $task, $article, $answer['id']);
 
+            return $answer;
+        };
+
+        if (AiStream::wanted($request)) {
+            return AiStream::response($execute);
+        }
+        try {
+            return $this->item($execute(null));
+        } catch (AiException $e) {
             return $this->error($e->errorCode, $e->status);
         }
-
-        $this->audit($request, $task, $article, $answer['id']);
-
-        return $this->item($answer);
     }
 
     // The AI usage report (`/admin/reports/ai`): every run in the request's community, newest first, with figures.

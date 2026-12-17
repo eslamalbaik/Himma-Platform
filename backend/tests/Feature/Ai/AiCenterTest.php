@@ -18,7 +18,9 @@ class AiCenterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-3.5-flash']);
+        config(['services.gemini.key' => 'test-key']);
+        // A test must never reach the real Gemini.
+        Http::preventStrayRequests();
     }
 
     // Gemini answers $answers in turn, one per request.
@@ -70,7 +72,7 @@ class AiCenterTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'ai.used', 'entity_type' => 'ai', 'entity_id' => $id]);
 
         // The text goes to Gemini as plain text with the community's language in the instruction.
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-3.5-flash:generateContent')
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-3.1-flash-lite:streamGenerateContent')
             && $request->header('x-goog-api-key')[0] === 'test-key'
             && str_contains($request['contents'][0]['parts'][0]['text'], 'القراءة كل يوم تبني العقل.')
             && ! str_contains($request['contents'][0]['parts'][0]['text'], '<p>')
@@ -135,7 +137,7 @@ class AiCenterTest extends TestCase
     {
         $answer = ['candidates' => [['content' => ['parts' => [['text' => json_encode(['summary' => 'ملخص', 'keyPoints' => []])]]]]]];
         Http::fake([
-            '*/models/gemini-3.5-flash:*' => Http::response(['error' => ['code' => 503, 'message' => 'high demand']], 503),
+            '*/models/gemini-3.1-flash-lite:*' => Http::response(['error' => ['code' => 503, 'message' => 'high demand']], 503),
             '*/models/gemini-3.5-flash-lite:*' => Http::response($answer),
         ]);
         $this->signIn('platform_editor');
@@ -144,6 +146,77 @@ class AiCenterTest extends TestCase
             ->assertJsonPath('data.model', 'gemini-3.5-flash-lite')
             ->json('data.id');
         $this->assertDatabaseHas('ai_usages', ['cuid' => $id, 'status' => 'ok', 'model' => 'gemini-3.5-flash-lite']);
+    }
+
+    // The browser asks for `text/event-stream` and gets the answer part by part, then the finished answer.
+    private function events($response): array
+    {
+        return collect(explode("\n\n", trim($response->streamedContent())))
+            ->map(fn ($block) => json_decode(substr($block, strlen('data: ')), true))->all();
+    }
+
+    public function test_the_answer_is_streamed_while_the_model_writes_it(): void
+    {
+        $json = json_encode(['summary' => 'ملخص سريع', 'keyPoints' => ['نقطة']], JSON_UNESCAPED_UNICODE);
+        $part = fn ($text, $usage = []) => 'data: '.json_encode(['candidates' => [['content' => ['parts' => [['text' => $text]]]]]] + $usage)."\r\n\r\n";
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(
+            $part(mb_substr($json, 0, 12)).$part(mb_substr($json, 12), ['usageMetadata' => ['promptTokenCount' => 50, 'candidatesTokenCount' => 20]]),
+            200, ['Content-Type' => 'text/event-stream']
+        )]);
+        $editor = $this->signIn('platform_editor');
+
+        $response = $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => 'نص للتلخيص'], ['Accept' => 'text/event-stream']);
+        $response->assertOk()->assertHeader('X-Accel-Buffering', 'no');
+        $this->assertStringStartsWith('text/event-stream', $response->headers->get('Content-Type'));
+
+        $events = $this->events($response);
+        $this->assertSame(['text', 'text', 'done'], array_column($events, 'type'));
+        $this->assertSame($json, $events[0]['text'].$events[1]['text']);
+        $done = end($events)['data'];
+        $this->assertSame('ملخص سريع', $done['result']['summary']);
+        $this->assertFalse($done['cached']);
+
+        // Each streamed run is still logged, with its tokens, and audited without the text.
+        $this->assertDatabaseHas('ai_usages', ['cuid' => $done['id'], 'user_id' => $editor->id, 'status' => 'ok', 'prompt_tokens' => 50, 'output_tokens' => 20]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ai.used', 'entity_id' => $done['id']]);
+        Http::assertSent(fn ($request) => str_contains($request->url(), ':streamGenerateContent?alt=sse')
+            && $request['generationConfig']['thinkingConfig']['thinkingLevel'] === 'minimal');
+    }
+
+    public function test_a_streamed_run_that_fails_sends_the_error_code_and_is_audited(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 503]], 503)]);
+        $this->signIn('platform_editor');
+
+        $response = $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => 'نص'], ['Accept' => 'text/event-stream'])->assertOk();
+        $this->assertSame([['type' => 'error', 'code' => 'ai_busy']], $this->events($response));
+        $this->assertDatabaseHas('ai_usages', ['task' => 'summary', 'status' => 'failed', 'error_code' => 'ai_busy']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ai.failed']);
+
+        // Checks before the run still answer with their own status.
+        $this->postJson('/api/admin/ai/run', ['task' => 'summary', 'body' => ''], ['Accept' => 'text/event-stream'])
+            ->assertStatus(422);
+    }
+
+    public function test_the_same_request_is_answered_from_the_cache_unless_a_fresh_answer_is_asked(): void
+    {
+        $this->fakeGemini(['summary' => 'الأول', 'keyPoints' => []], 200, ['summary' => 'الثاني', 'keyPoints' => []]);
+        $editor = $this->signIn('platform_editor');
+        $request = ['task' => 'summary', 'title' => 'عنوان', 'body' => 'نص واحد'];
+
+        $this->postJson('/api/admin/ai/run', $request)->assertOk()->assertJsonPath('data.cached', false);
+        $again = $this->postJson('/api/admin/ai/run', $request)->assertOk()
+            ->assertJsonPath('data.cached', true)->assertJsonPath('data.result.summary', 'الأول');
+        Http::assertSentCount(1);
+
+        // A cached answer is still a logged and audited use (no tokens), and counts toward the daily limit.
+        $this->assertDatabaseHas('ai_usages', ['cuid' => $again->json('data.id'), 'status' => 'ok', 'prompt_tokens' => 0, 'output_tokens' => 0]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ai.used', 'entity_id' => $again->json('data.id')]);
+        $this->assertSame(2, AiUsage::where('user_id', $editor->id)->count());
+
+        $this->postJson('/api/admin/ai/run', $request + ['fresh' => true])->assertOk()
+            ->assertJsonPath('data.cached', false)->assertJsonPath('data.result.summary', 'الثاني');
+        Http::assertSentCount(2);
     }
 
     public function test_when_every_model_is_busy_the_writer_is_told_so(): void
@@ -257,7 +330,7 @@ class AiCenterTest extends TestCase
         $this->signIn();
         $this->getJson('/api/admin/settings/ai')->assertOk()
             ->assertJsonPath('data.configured', true)
-            ->assertJsonPath('data.model', 'gemini-3.5-flash')
+            ->assertJsonPath('data.model', 'gemini-3.1-flash-lite')
             ->assertJsonMissingPath('data.key');
 
         $payload = ['enabled' => true, 'membersEnabled' => false, 'model' => 'gemini-3.5-flash-lite', 'dailyLimit' => 10, 'tasks' => ['titles', 'summary']];

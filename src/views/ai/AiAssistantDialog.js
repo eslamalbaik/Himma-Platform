@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 // ** Components
 import HinnahLoader from 'src/@core/components/spinner/HinnahLoader'
+import AiLivePreview from 'src/views/ai/AiLivePreview'
 import AiResult from 'src/views/ai/AiResult'
 import ListenButton from 'src/views/ai/ListenButton'
 import useAiRun from 'src/views/ai/useAiRun'
@@ -42,7 +43,7 @@ export const WRITER_TASKS = [
 const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
   const { t } = useTranslation()
   const [status, setStatus] = useState(null)
-  const { answer, errorCode, running, run } = useAiRun('/api/me/ai/run')
+  const { answer, errorCode, running, preview, run } = useAiRun('/api/me/ai/run')
 
   useEffect(() => {
     if (!open || status) return
@@ -55,6 +56,7 @@ const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
   const available = status?.configured && status.enabled && status.membersEnabled
   const tasks = WRITER_TASKS.filter(task => status?.tasks?.includes(task))
   const text = [story.title, story.body].filter(Boolean).join('\n\n')
+  const input = { articleId: story.id || undefined, title: story.title, body: story.body }
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth='md' scroll='paper'>
@@ -74,7 +76,7 @@ const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
                   color={answer?.task === task || running === task ? 'primary' : 'default'}
                   variant={answer?.task === task ? 'filled' : 'outlined'}
                   disabled={Boolean(running)}
-                  onClick={() => run(task, { articleId: story.id || undefined, title: story.title, body: story.body })}
+                  onClick={() => run(task, input)}
                 />
               ))}
               <ListenButton text={text} language={story.language} size='small' sx={{ borderRadius: 99 }} />
@@ -88,14 +90,13 @@ const AiAssistantDialog = ({ open, onClose, story, onApply }) => {
               </Alert>
             ) : null}
             {running ? (
-              <Box sx={{ textAlign: 'center', py: 6 }}>
-                <HinnahLoader size={44} />
-                <Typography variant='body2' sx={{ color: 'text.secondary', mt: 2 }}>
-                  {t('ai.running')}
-                </Typography>
-              </Box>
+              <AiLivePreview text={preview} />
             ) : (
-              <AiResult answer={answer} onApply={onApply} />
+              <AiResult
+                answer={answer}
+                onApply={onApply}
+                onAgain={answer ? () => run(answer.task, input, { fresh: true }) : undefined}
+              />
             )}
           </>
         )}
