@@ -33,7 +33,7 @@ import { AbilityContext } from 'src/layouts/components/acl/Can'
 import ConfirmDialog from 'src/views/admin/billing/ConfirmDialog'
 import { formLanguage, inLanguage, onlyLanguage } from 'src/configs/community'
 import { localName, pickLang } from 'src/views/admin/billing/format'
-import { BooksTab, EventsTab, LinksTab, ProfileTab, emptyCard } from 'src/views/admin/cards/CardFormTabs'
+import { BooksTab, EventsTab, LinksTab, ProfileTab, emptyCard, newSlug } from 'src/views/admin/cards/CardFormTabs'
 import { RequestsTab, SubscribersTab } from 'src/views/admin/cards/ReadersTab'
 import ShareTab from 'src/views/admin/cards/ShareTab'
 
@@ -105,6 +105,11 @@ const CardEditorPage = () => {
   }, [id, isNew])
 
   useEffect(load, [load])
+
+  // A new card starts with a page address of its own; it can be changed under "More details".
+  useEffect(() => {
+    if (isNew) setForm(current => (current.slug ? current : { ...current, slug: newSlug() }))
+  }, [isNew])
 
   useEffect(() => {
     const wanted = router.query.tab
