@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from 'src/@core/components/icon'
 import { AbilityContext } from 'src/layouts/components/acl/Can'
 import ConfirmDialog from 'src/views/admin/billing/ConfirmDialog'
+import { formLanguage, inLanguage, onlyLanguage } from 'src/configs/community'
 import { localName, pickLang } from 'src/views/admin/billing/format'
 import { BooksTab, EventsTab, LinksTab, ProfileTab, emptyCard } from 'src/views/admin/cards/CardFormTabs'
 import { RequestsTab, SubscribersTab } from 'src/views/admin/cards/ReadersTab'
@@ -39,22 +40,37 @@ import ShareTab from 'src/views/admin/cards/ShareTab'
 const FORM_TABS = ['profile', 'links', 'books', 'events']
 const SAVED_TABS = ['share', 'requests', 'subscribers']
 
-// The API sends null for empty texts; the inputs want ''.
-const toForm = card => {
+// Texts a card keeps in both languages; the form asks for the card's community language only.
+const CARD_TEXTS = ['name', 'headline', 'bio', 'publisher', 'rights']
+
+// The API sends null for empty texts; the inputs want ''. An event names its book by one of the book's titles:
+// keep it as the title in the form's language, so the book list below finds it.
+const toForm = (card, lang) => {
   const form = { ...emptyCard }
   Object.keys(emptyCard).forEach(key => {
     if (card[key] !== null && card[key] !== undefined) form[key] = card[key]
+  })
+  const title = inLanguage('title', lang)
+  form.events = form.events.map(event => {
+    const book = form.books.find(item => event.bookTitle && [item.titleAr, item.titleEn].includes(event.bookTitle))
+
+    return book ? { ...event, bookTitle: book[title] } : event
   })
 
   return form
 }
 
-const toPayload = form => ({
-  ...form,
-  books: form.books.map(book => ({ ...book, year: book.year === '' ? null : book.year })),
+// Only the form's language goes to the server, which copies it into the other one.
+const toPayload = (form, lang) => ({
+  ...onlyLanguage(form, CARD_TEXTS, lang),
+  links: form.links.map(link => onlyLanguage(link, ['label'], lang)),
+  books: form.books.map(book => ({
+    ...onlyLanguage(book, ['title', 'description'], lang),
+    year: book.year === '' ? null : book.year
+  })),
   events: form.events.map(event => ({
-    ...event,
-    programme: event.programme.map(step => ({ ...step, minute: Number(step.minute) }))
+    ...onlyLanguage(event, ['title', 'location', 'summary'], lang),
+    programme: event.programme.map(step => ({ ...onlyLanguage(step, ['title'], lang), minute: Number(step.minute) }))
   }))
 })
 
@@ -83,7 +99,7 @@ const CardEditorPage = () => {
       .get(`/api/admin/cards/${id}`)
       .then(({ data }) => {
         setCard(data.data)
-        setForm(toForm(data.data))
+        setForm(toForm(data.data, formLanguage(data.data)))
       })
       .catch(err => setLoadError(err.response?.data?.error?.code || 'network_error'))
   }, [id, isNew])
@@ -95,21 +111,22 @@ const CardEditorPage = () => {
     if ([...FORM_TABS, ...SAVED_TABS].includes(wanted)) setTab(wanted)
   }, [router.query.tab])
 
+  const formLang = formLanguage(card)
   const set = patch => setForm(current => ({ ...current, ...patch }))
 
   const save = () => {
     setSaving(true)
     setErrorCode(null)
     const request = isNew
-      ? axios.post('/api/admin/cards', toPayload(form))
-      : axios.put(`/api/admin/cards/${id}`, toPayload(form))
+      ? axios.post('/api/admin/cards', toPayload(form, formLang))
+      : axios.put(`/api/admin/cards/${id}`, toPayload(form, formLang))
     request
       .then(({ data }) => {
         setToast('admin.common.saved')
         if (isNew) router.replace(`/admin/cards/${data.data.id}/?tab=share`)
         else {
           setCard(data.data)
-          setForm(toForm(data.data))
+          setForm(toForm(data.data, formLanguage(data.data)))
         }
       })
       .catch(err => setErrorCode(err.response?.data?.error?.code || 'network_error'))
@@ -192,16 +209,16 @@ const CardEditorPage = () => {
         </Box>
         <CardContent>
           <TabPanel value='profile' sx={{ p: 0 }}>
-            <ProfileTab form={form} set={set} disabled={!canSave} />
+            <ProfileTab form={form} set={set} lang={formLang} disabled={!canSave} />
           </TabPanel>
           <TabPanel value='links' sx={{ p: 0 }}>
-            <LinksTab form={form} set={set} disabled={!canSave} />
+            <LinksTab form={form} set={set} lang={formLang} disabled={!canSave} />
           </TabPanel>
           <TabPanel value='books' sx={{ p: 0 }}>
-            <BooksTab form={form} set={set} disabled={!canSave} />
+            <BooksTab form={form} set={set} lang={formLang} disabled={!canSave} />
           </TabPanel>
           <TabPanel value='events' sx={{ p: 0 }}>
-            <EventsTab form={form} set={set} disabled={!canSave} />
+            <EventsTab form={form} set={set} lang={formLang} disabled={!canSave} />
           </TabPanel>
           {card ? (
             <>

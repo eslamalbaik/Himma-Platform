@@ -81,6 +81,28 @@ class SmartCardTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'smart_card.updated', 'entity_id' => $id]);
     }
 
+    // The Arabic community's form sends Arabic texts only; the English ones are copies of them.
+    public function test_texts_in_one_language_fill_the_other(): void
+    {
+        $this->signIn();
+        $arabicOnly = function (array $row) use (&$arabicOnly): array {
+            $row = array_filter($row, fn ($key) => ! str_ends_with($key, 'En'), ARRAY_FILTER_USE_KEY);
+
+            return array_map(fn ($value) => is_array($value) ? $arabicOnly($value) : $value, $row);
+        };
+        $payload = $arabicOnly($this->payload());
+        $payload['events'][0]['bookTitle'] = 'ذاكرة الرمل';
+
+        $this->postJson('/api/admin/cards', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.nameEn', 'عائشة')
+            ->assertJsonPath('data.publisherEn', 'دار')
+            ->assertJsonPath('data.links.0.labelEn', 'المتجر')
+            ->assertJsonPath('data.books.0.titleEn', 'ذاكرة الرمل')
+            ->assertJsonPath('data.events.0.titleEn', 'إطلاق')
+            ->assertJsonPath('data.events.0.programme.0.titleEn', 'ترحيب');
+    }
+
     public function test_validation_codes(): void
     {
         $this->signIn();

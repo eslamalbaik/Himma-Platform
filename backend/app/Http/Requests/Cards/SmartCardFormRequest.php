@@ -17,6 +17,49 @@ class SmartCardFormRequest extends ApiRequest
     // Social and store links may also open the mail app or the phone.
     private const LINK_URL = 'regex:/^(https:\/\/|mailto:|tel:)\S+$/';
 
+    protected const BILINGUAL = ['name', 'headline', 'bio', 'publisher', 'rights'];
+
+    // The same for the texts inside links, books, events and each event's programme.
+    private const ROW_TEXTS = [
+        'links' => ['label'],
+        'books' => ['title', 'description'],
+        'events' => ['title', 'location', 'summary'],
+    ];
+
+    protected function prepareForValidation(): void
+    {
+        $fill = function (array $row, array $fields): array {
+            foreach ($fields as $field) {
+                [$ar, $en] = [$row["{$field}Ar"] ?? null, $row["{$field}En"] ?? null];
+                if (blank($ar) && ! blank($en)) {
+                    $row["{$field}Ar"] = $en;
+                } elseif (blank($en) && ! blank($ar)) {
+                    $row["{$field}En"] = $ar;
+                }
+            }
+
+            return $row;
+        };
+
+        foreach (self::ROW_TEXTS as $list => $fields) {
+            $rows = $this->input($list);
+            if (! is_array($rows)) {
+                continue;
+            }
+            $this->merge([$list => array_map(function ($row) use ($list, $fields, $fill) {
+                if (! is_array($row)) {
+                    return $row;
+                }
+                $row = $fill($row, $fields);
+                if ($list === 'events' && is_array($row['programme'] ?? null)) {
+                    $row['programme'] = array_map(fn ($step) => is_array($step) ? $fill($step, ['title']) : $step, $row['programme']);
+                }
+
+                return $row;
+            }, $rows)]);
+        }
+    }
+
     public function rules(): array
     {
         $card = $this->route('card');

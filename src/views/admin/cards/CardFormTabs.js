@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import CustomTextField from 'src/@core/components/mui/text-field'
 import Icon from 'src/@core/components/icon'
 import RowsEditor from 'src/views/admin/cards/RowsEditor'
+import { inLanguage } from 'src/configs/community'
 import { BOOK_FORMATS, CARD_KINDS, EVENT_TYPES, LINK_ICONS, LINK_TYPES, pick } from 'src/views/site/cards/helpers'
 
 export const emptyCard = {
@@ -66,36 +67,26 @@ const TextFor = ({ obj, set, name, label, disabled, ...extra }) => (
   />
 )
 
-const Pair = ({ obj, set, name, prefix, disabled, ...extra }) => {
+// A text the card keeps in both languages, asked in the card's community language only ('name' → nameAr or
+// nameEn); the server copies it into the other language (CLAUDE.md, "Language communities").
+const Local = ({ obj, set, name, prefix, lang, disabled, sm = 12, ...extra }) => {
   const { t } = useTranslation()
 
   return (
-    <>
-      <Grid item xs={12} sm={6}>
-        <TextFor
-          obj={obj}
-          set={set}
-          name={`${name}Ar`}
-          label={t(`${prefix}.${name}Ar`)}
-          disabled={disabled}
-          {...extra}
-        />
-      </Grid>
-      <Grid item xs={12} sm={6}>
-        <TextFor
-          obj={obj}
-          set={set}
-          name={`${name}En`}
-          label={t(`${prefix}.${name}En`)}
-          disabled={disabled}
-          {...extra}
-        />
-      </Grid>
-    </>
+    <Grid item xs={12} sm={sm}>
+      <TextFor
+        obj={obj}
+        set={set}
+        name={inLanguage(name, lang)}
+        label={t(`${prefix}.${name}`)}
+        disabled={disabled}
+        {...extra}
+      />
+    </Grid>
   )
 }
 
-export const ProfileTab = ({ form, set, disabled }) => {
+export const ProfileTab = ({ form, set, lang, disabled }) => {
   const { t } = useTranslation()
   const p = 'admin.cards.form'
 
@@ -131,9 +122,9 @@ export const ProfileTab = ({ form, set, disabled }) => {
           ))}
         </TextFor>
       </Grid>
-      <Pair obj={form} set={set} name='name' prefix={p} disabled={disabled} required />
-      <Pair obj={form} set={set} name='headline' prefix={p} disabled={disabled} />
-      <Pair obj={form} set={set} name='bio' prefix={p} disabled={disabled} multiline minRows={4} />
+      <Local obj={form} set={set} name='name' prefix={p} lang={lang} disabled={disabled} sm={6} required />
+      <Local obj={form} set={set} name='headline' prefix={p} lang={lang} disabled={disabled} sm={6} />
+      <Local obj={form} set={set} name='bio' prefix={p} lang={lang} disabled={disabled} multiline minRows={4} />
       <Grid item xs={12} sm={8}>
         <TextFor
           obj={form}
@@ -175,8 +166,8 @@ export const ProfileTab = ({ form, set, disabled }) => {
           <Grid item xs={12}>
             <Typography sx={{ fontWeight: 600, mt: 2 }}>{t(`${p}.publishing`)}</Typography>
           </Grid>
-          <Pair obj={form} set={set} name='publisher' prefix={p} disabled={disabled} />
-          <Pair obj={form} set={set} name='rights' prefix={p} disabled={disabled} />
+          <Local obj={form} set={set} name='publisher' prefix={p} lang={lang} disabled={disabled} sm={6} />
+          <Local obj={form} set={set} name='rights' prefix={p} lang={lang} disabled={disabled} sm={6} />
         </>
       ) : null}
       <Grid item xs={12}>
@@ -205,8 +196,8 @@ export const ProfileTab = ({ form, set, disabled }) => {
   )
 }
 
-export const LinksTab = ({ form, set, disabled }) => {
-  const { t, i18n } = useTranslation()
+export const LinksTab = ({ form, set, lang, disabled }) => {
+  const { t } = useTranslation()
   const p = 'admin.cards.links'
 
   return (
@@ -220,7 +211,7 @@ export const LinksTab = ({ form, set, disabled }) => {
       titleOf={link => (
         <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
           <Icon icon={LINK_ICONS[link.type]} />
-          {pick(link, 'label', i18n.language) || t(`cards.linkTypes.${link.type}`)}
+          {pick(link, 'label', lang) || t(`cards.linkTypes.${link.type}`)}
         </Box>
       )}
     >
@@ -246,15 +237,15 @@ export const LinksTab = ({ form, set, disabled }) => {
               inputProps={{ dir: 'ltr' }}
             />
           </Grid>
-          <Pair obj={link} set={patch} name='label' prefix={p} disabled={disabled} />
+          <Local obj={link} set={patch} name='label' prefix={p} lang={lang} disabled={disabled} />
         </Grid>
       )}
     </RowsEditor>
   )
 }
 
-export const BooksTab = ({ form, set, disabled }) => {
-  const { t, i18n } = useTranslation()
+export const BooksTab = ({ form, set, lang, disabled }) => {
+  const { t } = useTranslation()
   const p = 'admin.cards.books'
 
   return (
@@ -265,11 +256,11 @@ export const BooksTab = ({ form, set, disabled }) => {
       addLabel={t(`${p}.add`)}
       emptyLabel={t(`${p}.empty`)}
       disabled={disabled}
-      titleOf={(book, index) => pick(book, 'title', i18n.language) || `${t(`${p}.book`)} ${index + 1}`}
+      titleOf={(book, index) => pick(book, 'title', lang) || `${t(`${p}.book`)} ${index + 1}`}
     >
       {(book, patch) => (
         <Grid container spacing={4}>
-          <Pair obj={book} set={patch} name='title' prefix={p} disabled={disabled} required />
+          <Local obj={book} set={patch} name='title' prefix={p} lang={lang} disabled={disabled} required />
           <Grid item xs={12} sm={4}>
             <TextFor
               obj={book}
@@ -292,7 +283,16 @@ export const BooksTab = ({ form, set, disabled }) => {
           <Grid item xs={6} sm={4}>
             <TextFor obj={book} set={patch} name='year' type='number' label={t(`${p}.year`)} disabled={disabled} />
           </Grid>
-          <Pair obj={book} set={patch} name='description' prefix={p} disabled={disabled} multiline minRows={2} />
+          <Local
+            obj={book}
+            set={patch}
+            name='description'
+            prefix={p}
+            lang={lang}
+            disabled={disabled}
+            multiline
+            minRows={2}
+          />
           <Grid item xs={12} sm={6}>
             <TextFor
               obj={book}
@@ -319,8 +319,8 @@ export const BooksTab = ({ form, set, disabled }) => {
   )
 }
 
-export const EventsTab = ({ form, set, disabled }) => {
-  const { t, i18n } = useTranslation()
+export const EventsTab = ({ form, set, lang, disabled }) => {
+  const { t } = useTranslation()
   const p = 'admin.cards.events'
 
   return (
@@ -343,7 +343,7 @@ export const EventsTab = ({ form, set, disabled }) => {
       addLabel={t(`${p}.add`)}
       emptyLabel={t(`${p}.empty`)}
       disabled={disabled}
-      titleOf={(event, index) => pick(event, 'title', i18n.language) || `${t(`${p}.event`)} ${index + 1}`}
+      titleOf={(event, index) => pick(event, 'title', lang) || `${t(`${p}.event`)} ${index + 1}`}
     >
       {(event, patch) => (
         <Grid container spacing={4}>
@@ -371,17 +371,26 @@ export const EventsTab = ({ form, set, disabled }) => {
             <TextFor obj={event} set={patch} name='bookTitle' label={t(`${p}.bookTitle`)} disabled={disabled} select>
               <MenuItem value=''>{t(`${p}.noBook`)}</MenuItem>
               {form.books
-                .filter(book => book.titleEn)
+                .filter(book => book[inLanguage('title', lang)])
                 .map((book, index) => (
-                  <MenuItem key={book.id || index} value={book.titleEn}>
-                    {pick(book, 'title', i18n.language)}
+                  <MenuItem key={book.id || index} value={book[inLanguage('title', lang)]}>
+                    {book[inLanguage('title', lang)]}
                   </MenuItem>
                 ))}
             </TextFor>
           </Grid>
-          <Pair obj={event} set={patch} name='title' prefix={p} disabled={disabled} required />
-          <Pair obj={event} set={patch} name='location' prefix={p} disabled={disabled} />
-          <Pair obj={event} set={patch} name='summary' prefix={p} disabled={disabled} multiline minRows={2} />
+          <Local obj={event} set={patch} name='title' prefix={p} lang={lang} disabled={disabled} sm={6} required />
+          <Local obj={event} set={patch} name='location' prefix={p} lang={lang} disabled={disabled} sm={6} />
+          <Local
+            obj={event}
+            set={patch}
+            name='summary'
+            prefix={p}
+            lang={lang}
+            disabled={disabled}
+            multiline
+            minRows={2}
+          />
           <Grid item xs={12}>
             <TextFor
               obj={event}
@@ -420,11 +429,14 @@ export const EventsTab = ({ form, set, disabled }) => {
                       disabled={disabled}
                     />
                   </Grid>
-                  <Grid item xs={12} sm={5}>
-                    <TextFor obj={step} set={patchStep} name='titleAr' label={t(`${p}.stepAr`)} disabled={disabled} />
-                  </Grid>
-                  <Grid item xs={12} sm={5}>
-                    <TextFor obj={step} set={patchStep} name='titleEn' label={t(`${p}.stepEn`)} disabled={disabled} />
+                  <Grid item xs={12} sm={10}>
+                    <TextFor
+                      obj={step}
+                      set={patchStep}
+                      name={inLanguage('title', lang)}
+                      label={t(`${p}.step`)}
+                      disabled={disabled}
+                    />
                   </Grid>
                 </Grid>
               )}
