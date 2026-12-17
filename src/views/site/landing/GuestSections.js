@@ -61,21 +61,22 @@ const Kicker = ({ children }) => (
   </Typography>
 )
 
-// The hero picture: Dubai's skyline in a rounded frame. Photos in public/images/landing come from Unsplash (free licence, credits in CREDITS.md there).
+// The hero picture: an animated drawing of the UAE skyline (owner's file, 16:9, shown whole) in a rounded frame.
+// The other photos in public/images/landing come from Unsplash (free licence, credits in CREDITS.md there).
 const HeroArt = () => (
   <Box
     aria-hidden
     sx={{
       position: 'relative',
       width: '100%',
-      maxWidth: { xs: 560, md: 'none' },
-      aspectRatio: { xs: '4 / 3', md: '4 / 5' },
+      maxWidth: { xs: 640, md: 'none' },
+      aspectRatio: '16 / 9',
       justifySelf: { md: 'end' }
     }}
   >
     <Box
       component='img'
-      src='/images/landing/dubai.jpg'
+      src='/images/landing/hero-skyline.webp'
       alt=''
       sx={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '24px', display: 'block' }}
     />
